@@ -227,6 +227,19 @@ data class GitHubReleaseAssetDto(
     @Json(name = "browser_download_url") val browserDownloadUrl: String = ""
 )
 
+@JsonClass(generateAdapter = true)
+data class GitHubPagesReleaseInfoDto(
+    val tagName: String = "",
+    val releaseName: String = "",
+    val versionCode: Int = 1,
+    val publishedAtIso: String = "",
+    val sha256: String = "",
+    val fileName: String = "",
+    val sizeBytes: Long = 0L,
+    val downloadUrl: String = "",
+    val releaseNotes: String = ""
+)
+
 interface GitHubReleasesApiService {
     @Headers("Accept: application/vnd.github+json")
     @GET("repos/{owner}/{repo}/releases")

@@ -15,6 +15,7 @@ import com.example.data.model.VerseSearchMatch
 import com.example.data.network.AlAdhanApiService
 import com.example.data.network.AlAdhanDataDto
 import com.example.data.network.AlQuranCloudApiService
+import com.example.data.network.GitHubPagesReleaseInfoDto
 import com.example.data.network.GitHubReleaseDto
 import com.example.data.network.GitHubReleasesApiService
 import com.example.data.network.SurahEditionsResponseDto
@@ -354,12 +355,74 @@ class NoorixRepository(private val context: Context) {
             return@withContext Result.failure(IllegalArgumentException("Invalid GitHub repository format (expected owner/repo)."))
         }
         val (owner, repo) = parts
-        try {
+        var lastError: Exception? = null
+        val githubReleases = try {
             val dtos = gitHubReleasesApi.getReleases(owner = owner, repo = repo, perPage = 15)
-            Result.success(parseGitHubApkReleases(dtos))
+            parseGitHubApkReleases(dtos)
         } catch (e: Exception) {
-            Log.w(TAG, "fetchApkReleases failed for $owner/$repo", e)
-            Result.failure(e)
+            lastError = e
+            Log.w(TAG, "fetchApkReleases GitHub Releases check failed for $owner/$repo", e)
+            emptyList()
+        }
+        if (githubReleases.isNotEmpty()) {
+            return@withContext Result.success(githubReleases)
+        }
+
+        val pagesFallback = fetchVerifiedPagesApk(owner, repo)
+        if (pagesFallback != null) {
+            return@withContext Result.success(listOf(pagesFallback))
+        }
+
+        if (lastError != null) {
+            Result.failure(lastError)
+        } else {
+            Result.success(emptyList())
+        }
+    }
+
+    private fun fetchVerifiedPagesApk(owner: String, repo: String): ApkReleaseInfo? {
+        val pagesBase = "https://${owner.lowercase(Locale.US)}.github.io/$repo/"
+        val metadataUrl = "${pagesBase}apk/release-info.json"
+        return try {
+            val metaReq = Request.Builder().url(metadataUrl).get().build()
+            val bodyJson = okHttpClient.newCall(metaReq).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                resp.body?.string()
+            } ?: return null
+
+            val dto = moshi.adapter(GitHubPagesReleaseInfoDto::class.java).fromJson(bodyJson) ?: return null
+            val rawUrl = dto.downloadUrl.trim()
+            val resolvedApkUrl = when {
+                rawUrl.startsWith("https://") -> rawUrl
+                rawUrl.isNotBlank() -> pagesBase + rawUrl.removePrefix("./").removePrefix("/")
+                else -> return null
+            }
+            if (!resolvedApkUrl.endsWith(".apk", ignoreCase = true)) return null
+
+            val headReq = Request.Builder().url(resolvedApkUrl).head().build()
+            val contentLength = okHttpClient.newCall(headReq).execute().use { headResp ->
+                if (!headResp.isSuccessful) return null
+                headResp.header("Content-Length")?.toLongOrNull() ?: dto.sizeBytes
+            }
+
+            val tag = dto.tagName.trim().ifBlank { return null }
+            val name = dto.fileName.trim().ifBlank { resolvedApkUrl.substringAfterLast("/") }
+            ApkReleaseInfo(
+                tagName = tag,
+                releaseName = dto.releaseName.trim().ifBlank { tag },
+                publishedAtIso = dto.publishedAtIso.trim(),
+                releaseNotes = dto.releaseNotes.trim(),
+                htmlUrl = pagesBase,
+                apkAsset = ApkReleaseAsset(
+                    name = name,
+                    sizeBytes = contentLength.coerceAtLeast(0L),
+                    downloadUrl = resolvedApkUrl,
+                    downloadCount = 0
+                )
+            )
+        } catch (e: Exception) {
+            Log.d(TAG, "Pages hosted APK fallback unavailable for $owner/$repo", e)
+            null
         }
     }
 

@@ -34,6 +34,8 @@ jobs:
           test -f _site/404.html
           test -f _site/assets/noorix-icon.png
           test -f _site/manifest.webmanifest
+          test -f _site/apk/Noorix_Download_App-v1.0.apk
+          test -f _site/apk/release-info.json
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

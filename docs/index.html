@@ -1044,6 +1044,7 @@
       unavailableNotice.style.display = 'none';
       mainDownloadBtn.setAttribute('aria-disabled', 'false');
       mainDownloadBtn.href = latest.asset.browser_download_url;
+      mainDownloadBtn.setAttribute('download', latest.asset.name);
 
       releasesDrawer.innerHTML = lastReleases.map(r => `
         <div class="release-row">
@@ -1051,9 +1052,35 @@
             <strong>${r.tagName}</strong> • <span>${r.asset.name}</span>
             <div class="brand-sub">${formatBytes(r.asset.size)} • ${formatDate(r.publishedAt)}</div>
           </div>
-          <a class="repo-btn" style="text-decoration:none" href="${r.asset.browser_download_url}">APK ↓</a>
+          <a class="repo-btn" style="text-decoration:none" href="${r.asset.browser_download_url}" download="${r.asset.name}">APK ↓</a>
         </div>
       `).join('');
+    }
+
+    async function fetchVerifiedHostedApk() {
+      try {
+        const metaRes = await fetch('./apk/release-info.json', { cache: 'no-store' });
+        if (!metaRes.ok) return null;
+        const info = await metaRes.json();
+        if (!info || !info.downloadUrl || !info.fileName) return null;
+
+        const headRes = await fetch(info.downloadUrl, { method: 'HEAD' });
+        if (!headRes.ok) return null;
+        const headerLen = Number(headRes.headers.get('content-length') || 0);
+        const realSize = headerLen > 0 ? headerLen : Number(info.sizeBytes || 0);
+
+        return {
+          tagName: info.tagName || 'v1.0',
+          publishedAt: info.publishedAtIso || '',
+          asset: {
+            name: info.fileName,
+            size: realSize,
+            browser_download_url: info.downloadUrl
+          }
+        };
+      } catch {
+        return null;
+      }
     }
 
     async function fetchGitHubReleases(repoSlug) {
@@ -1064,39 +1091,46 @@
       lastReleases = [];
 
       const cleaned = repoSlug.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/^\/+|\/+$/g, '');
-      if (!cleaned.includes('/')) {
-        renderReleases();
-        return;
+      const ghReleases = [];
+
+      if (cleaned.includes('/')) {
+        try {
+          const res = await fetch(`https://api.github.com/repos/${cleaned}/releases?per_page=15`, {
+            headers: { 'Accept': 'application/vnd.github+json' }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              data
+                .filter(rel => !rel.draft && Array.isArray(rel.assets))
+                .forEach(rel => {
+                  const apk = rel.assets.find(a =>
+                    typeof a.name === 'string' &&
+                    a.name.toLowerCase().endsWith('.apk') &&
+                    typeof a.browser_download_url === 'string' &&
+                    a.browser_download_url.startsWith('https://')
+                  );
+                  if (apk && rel.tag_name) {
+                    ghReleases.push({
+                      tagName: rel.tag_name,
+                      publishedAt: rel.published_at || '',
+                      asset: apk
+                    });
+                  }
+                });
+            }
+          }
+        } catch {
+          // Ignore network error here and check hosted APK fallback below
+        }
       }
 
-      try {
-        const res = await fetch(`https://api.github.com/repos/${cleaned}/releases?per_page=15`, {
-          headers: { 'Accept': 'application/vnd.github+json' }
-        });
-        if (!res.ok) throw new Error('Release fetch failed');
-        const data = await res.json();
-        if (!Array.isArray(data)) throw new Error('Unexpected response');
-
-        lastReleases = data
-          .filter(rel => !rel.draft && Array.isArray(rel.assets))
-          .map(rel => {
-            const apk = rel.assets.find(a =>
-              typeof a.name === 'string' &&
-              a.name.toLowerCase().endsWith('.apk') &&
-              typeof a.browser_download_url === 'string' &&
-              a.browser_download_url.startsWith('https://')
-            );
-            if (!apk || !rel.tag_name) return null;
-            return {
-              tagName: rel.tag_name,
-              publishedAt: rel.published_at || '',
-              asset: apk
-            };
-          })
-          .filter(Boolean);
-      } catch {
-        lastReleases = [];
+      const hostedApk = await fetchVerifiedHostedApk();
+      if (hostedApk && !ghReleases.some(r => r.tagName === hostedApk.tagName)) {
+        ghReleases.push(hostedApk);
       }
+
+      lastReleases = ghReleases;
       renderReleases();
     }
 
