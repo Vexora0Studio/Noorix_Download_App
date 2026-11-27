@@ -1,0 +1,860 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import com.example.audio.AudioPlaybackState
+import com.example.audio.AudioSourceKind
+import com.example.data.model.AppLanguage
+import com.example.data.model.AyahItem
+import com.example.data.model.OfflineStorageSummary
+import com.example.data.model.SurahDetail
+import com.example.data.model.SurahSummary
+import com.example.data.model.UserPreferences
+import com.example.data.model.VerseSearchMatch
+import com.example.data.repository.IslamicContentProvider
+import com.example.ui.components.GlassCard
+import com.example.ui.components.VexoraFooter
+import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.viewmodel.SurahDetailUiState
+import com.example.ui.viewmodel.SurahListUiState
+import kotlin.math.roundToInt
+
+@Composable
+fun QuranScreen(
+    preferences: UserPreferences,
+    isOnline: Boolean,
+    storageSummary: OfflineStorageSummary,
+    surahListState: SurahListUiState,
+    surahDetailState: SurahDetailUiState,
+    activeAyahIndex: Int,
+    audioState: AudioPlaybackState,
+    verseSearchResults: List<VerseSearchMatch>,
+    isSearchingVerses: Boolean,
+    onRetrySurahList: () -> Unit,
+    onOpenSurah: (Int) -> Unit,
+    onCloseReader: () -> Unit,
+    onPlayAyah: (SurahDetail, Int) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onToggleRepeat: (Boolean) -> Unit,
+    onNextSurah: (Int) -> Unit,
+    onSelectReciter: (String) -> Unit,
+    onChangeFontSize: (Float) -> Unit,
+    onToggleBookmark: (SurahSummary, AyahItem) -> Unit,
+    onSearchVerses: (String) -> Unit,
+    onSpeakText: (String, String, String) -> Unit,
+    onOpenDownloadCenter: () -> Unit,
+    onDownloadSurahAudio: (Int) -> Unit,
+    onDownloadSurahText: (Int) -> Unit
+) {
+    val isAr = preferences.language == AppLanguage.ARABIC
+
+    BackHandler(enabled = surahDetailState !is SurahDetailUiState.Idle) {
+        onCloseReader()
+    }
+
+    if (surahDetailState !is SurahDetailUiState.Idle) {
+        SurahReaderView(
+            preferences = preferences,
+            isOnline = isOnline,
+            storageSummary = storageSummary,
+            surahDetailState = surahDetailState,
+            activeAyahIndex = activeAyahIndex,
+            audioState = audioState,
+            onBack = onCloseReader,
+            onPlayAyah = onPlayAyah,
+            onTogglePlayPause = onTogglePlayPause,
+            onToggleRepeat = onToggleRepeat,
+            onNextSurah = onNextSurah,
+            onSelectReciter = onSelectReciter,
+            onChangeFontSize = onChangeFontSize,
+            onToggleBookmark = onToggleBookmark,
+            onSpeakText = onSpeakText,
+            onDownloadSurahAudio = onDownloadSurahAudio,
+            onDownloadSurahText = onDownloadSurahText,
+            onRetry = { onOpenSurah(preferences.lastSurahNumber) }
+        )
+        return
+    }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var showBookmarksOnly by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Header + Continue Reading
+        item {
+            GlassCard {
+                Text(
+                    text = if (isAr) "القرآن الكريم" else "The Holy Quran",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isAr) {
+                                "آخر موضع قراءة: سورة ${preferences.lastSurahNumber} • آية ${preferences.lastAyahNumber}"
+                            } else {
+                                "Last read: Surah ${preferences.lastSurahNumber}, Ayah ${preferences.lastAyahNumber}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Button(
+                        onClick = { onOpenSurah(preferences.lastSurahNumber) },
+                        modifier = Modifier.testTag("continue_quran_button")
+                    ) {
+                        Text(if (isAr) "متابعة" else "Resume")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = {
+                        searchQuery = it
+                        onSearchVerses(it)
+                    },
+                    label = {
+                        Text(
+                            if (isAr) "ابحث عن سورة أو آية..." else "Search Surahs or verses (2+ chars)..."
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                onSearchVerses("")
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quran_search_input")
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = !showBookmarksOnly,
+                        onClick = { showBookmarksOnly = false },
+                        label = { Text(if (isAr) "جميع السور (١١٤)" else "All Surahs (114)") }
+                    )
+                    FilterChip(
+                        selected = showBookmarksOnly,
+                        onClick = { showBookmarksOnly = true },
+                        label = {
+                            Text(
+                                if (isAr) {
+                                    "العلامات (${preferences.bookmarks.size})"
+                                } else {
+                                    "Bookmarks (${preferences.bookmarks.size})"
+                                }
+                            )
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onOpenDownloadCenter,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quran_open_downloads_button")
+                ) {
+                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        if (isAr) {
+                            "مركز التحميل (${storageSummary.quranTextSurahsDownloaded}/114 نص • ${storageSummary.quranAudioSurahsDownloaded} صوت)"
+                        } else {
+                            "Quran Download Center (${storageSummary.quranTextSurahsDownloaded}/114 text • ${storageSummary.quranAudioSurahsDownloaded} audio)"
+                        }
+                    )
+                }
+            }
+        }
+
+        // Verse Search Results if query >= 2
+        if (searchQuery.trim().length >= 2 && !showBookmarksOnly) {
+            item {
+                Text(
+                    text = if (isAr) "نتائج البحث في الآيات" else "Verse Search Matches",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (isSearchingVerses) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    }
+                }
+            } else if (verseSearchResults.isNotEmpty()) {
+                items(verseSearchResults.take(8)) { match ->
+                    GlassCard(onClick = { onOpenSurah(match.surahNumber) }) {
+                        Text(
+                            text = if (isAr) {
+                                "${match.surahArabicName} • ${match.surahNumber}:${match.ayahNumberInSurah}"
+                            } else {
+                                "${match.surahEnglishName} (${match.surahArabicName}) • ${match.surahNumber}:${match.ayahNumberInSurah}"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = match.textSnippet,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // Bookmarks tab
+        if (showBookmarksOnly) {
+            if (preferences.bookmarks.isEmpty()) {
+                item {
+                    GlassCard {
+                        Text(
+                            text = if (isAr) {
+                                "لا توجد علامات مرجعية محفوظة بعد. افتح أي سورة واضغط على أيقونة الحفظ."
+                            } else {
+                                "No saved bookmarks yet. Open any Surah and tap the bookmark icon on an Ayah."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            } else {
+                items(preferences.bookmarks) { bm ->
+                    GlassCard(onClick = { onOpenSurah(bm.surahNumber) }) {
+                        Text(
+                            text = if (isAr) {
+                                "${bm.surahArabicName} • (${bm.surahNumber}:${bm.ayahNumber})"
+                            } else {
+                                "${bm.surahArabicName} • ${bm.surahEnglishName} (${bm.surahNumber}:${bm.ayahNumber})"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = bm.arabicSnippet,
+                            fontFamily = AmiriFontFamily,
+                            fontSize = 20.sp,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        } else {
+            when (surahListState) {
+                is SurahListUiState.Loading -> {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+
+                is SurahListUiState.Error -> {
+                    item {
+                        GlassCard {
+                            Text(
+                                text = surahListState.message,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(onClick = onRetrySurahList) {
+                                Text(if (isAr) "إعادة المحاولة" else "Retry")
+                            }
+                        }
+                    }
+                }
+
+                is SurahListUiState.Success -> {
+                    val q = searchQuery.trim().lowercase()
+                    val filtered = if (q.isEmpty()) {
+                        surahListState.surahs
+                    } else {
+                        surahListState.surahs.filter {
+                            it.englishName.lowercase().contains(q) ||
+                                it.englishTranslation.lowercase().contains(q) ||
+                                it.arabicName.contains(q) ||
+                                it.number.toString() == q
+                        }
+                    }
+
+                    items(filtered, key = { it.number }) { surah ->
+                        val isTextOffline = surah.number in storageSummary.downloadedQuranSurahNumbers
+                        val isAudioOffline = surah.number in storageSummary.downloadedAudioSurahNumbers
+                        GlassCard(
+                            onClick = { onOpenSurah(surah.number) },
+                            modifier = Modifier.testTag("surah_item_${surah.number}")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "${surah.number}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    val revType = if (isAr) {
+                                        if (surah.revelationType.equals("Meccan", ignoreCase = true)) "مكية" else "مدنية"
+                                    } else {
+                                        surah.revelationType
+                                    }
+                                    Column {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isAr) surah.arabicName else surah.englishName,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            if (isTextOffline || isAudioOffline) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CloudDone,
+                                                    contentDescription = "Available Offline",
+                                                    tint = Color(0xFF059669),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = if (isAr) {
+                                                "$revType • ${surah.numberOfAyahs} آية${if (isAudioOffline) " • صوت أوفلاين" else ""}"
+                                            } else {
+                                                "${surah.englishTranslation} • ${surah.numberOfAyahs} Ayahs${if (isAudioOffline) " • Audio Offline" else ""}"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isAudioOffline) Color(0xFF059669) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (!isAr) {
+                                    Text(
+                                        text = surah.arabicName,
+                                        fontFamily = AmiriFontFamily,
+                                        fontSize = 22.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            VexoraFooter(isArabic = isAr)
+        }
+    }
+}
+
+@Composable
+private fun SurahReaderView(
+    preferences: UserPreferences,
+    isOnline: Boolean,
+    storageSummary: OfflineStorageSummary,
+    surahDetailState: SurahDetailUiState,
+    activeAyahIndex: Int,
+    audioState: AudioPlaybackState,
+    onBack: () -> Unit,
+    onPlayAyah: (SurahDetail, Int) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onToggleRepeat: (Boolean) -> Unit,
+    onNextSurah: (Int) -> Unit,
+    onSelectReciter: (String) -> Unit,
+    onChangeFontSize: (Float) -> Unit,
+    onToggleBookmark: (SurahSummary, AyahItem) -> Unit,
+    onSpeakText: (String, String, String) -> Unit,
+    onDownloadSurahAudio: (Int) -> Unit,
+    onDownloadSurahText: (Int) -> Unit,
+    onRetry: () -> Unit
+) {
+    val isAr = preferences.language == AppLanguage.ARABIC
+    var showSettings by remember { mutableStateOf(false) }
+    var showTranslation by remember(isAr) { mutableStateOf(!isAr) }
+    var showTafsir by remember(isAr) { mutableStateOf(isAr) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Reader Top Toolbar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("quran_reader_back")
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Surahs")
+                }
+                if (surahDetailState is SurahDetailUiState.Success) {
+                    val s = surahDetailState.detail.summary
+                    val revLabel = if (isAr) {
+                        if (s.revelationType.equals("Meccan", ignoreCase = true)) "مكية" else "مدنية"
+                    } else {
+                        s.revelationType
+                    }
+                    Column {
+                        Text(
+                            text = if (isAr) s.arabicName else "${s.number}. ${s.englishName}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "$revLabel • ${s.numberOfAyahs} ${if (isAr) "آية" else "Ayahs"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            if (surahDetailState is SurahDetailUiState.Success) {
+                val sNum = surahDetailState.detail.summary.number
+                val audioReady = sNum in storageSummary.downloadedAudioSurahNumbers
+                val textReady = sNum in storageSummary.downloadedQuranSurahNumbers
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!textReady && isOnline) {
+                        IconButton(onClick = { onDownloadSurahText(sNum) }) {
+                            Icon(
+                                Icons.Default.CloudDownload,
+                                contentDescription = "Save Surah Text Offline",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { if (!audioReady && isOnline) onDownloadSurahAudio(sNum) },
+                        enabled = audioReady || isOnline
+                    ) {
+                        Icon(
+                            imageVector = if (audioReady) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                            contentDescription = if (audioReady) "Audio Available Offline" else "Download Surah Audio",
+                            tint = if (audioReady) Color(0xFF059669) else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+            IconButton(
+                onClick = { showSettings = !showSettings },
+                modifier = Modifier.testTag("quran_settings_toggle")
+            ) {
+                Icon(Icons.Default.Tune, contentDescription = "Reader Settings")
+            }
+        }
+
+        if (showSettings) {
+            GlassCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text(
+                    text = if (isAr) {
+                        "حجم الخط العربي (${preferences.quranFontSizeSp.roundToInt()}sp)"
+                    } else {
+                        "Arabic Font Size (${preferences.quranFontSizeSp.roundToInt()}sp)"
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Slider(
+                    value = preferences.quranFontSizeSp,
+                    onValueChange = onChangeFontSize,
+                    valueRange = 18f..40f
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (isAr) "الترجمة الإنجليزية" else "English Translation")
+                    Switch(checked = showTranslation, onCheckedChange = { showTranslation = it })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (isAr) "التفسير الميسر" else "Tafsir Al-Muyassar")
+                    Switch(checked = showTafsir, onCheckedChange = { showTafsir = it })
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (isAr) "القارئ:" else "Reciter:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(IslamicContentProvider.quranReciters) { reciter ->
+                        FilterChip(
+                            selected = preferences.selectedReciterId == reciter.editionId,
+                            onClick = { onSelectReciter(reciter.editionId) },
+                            label = { Text(if (isAr) reciter.nameAr else reciter.nameEn) }
+                        )
+                    }
+                }
+            }
+        }
+
+        when (surahDetailState) {
+            is SurahDetailUiState.Loading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            is SurahDetailUiState.Error -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard {
+                        Text(surahDetailState.message, color = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(onClick = onRetry) {
+                            Text(if (isAr) "إعادة المحاولة" else "Retry")
+                        }
+                    }
+                }
+            }
+
+            is SurahDetailUiState.Success -> {
+                val detail = surahDetailState.detail
+                val isPlayingThisSurah = audioState.kind == AudioSourceKind.QURAN && audioState.isPlaying
+
+                // Playback controls bar
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Button(
+                            onClick = {
+                                if (audioState.kind == AudioSourceKind.QURAN) {
+                                    onTogglePlayPause()
+                                } else {
+                                    onPlayAyah(detail, 0)
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlayingThisSurah) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                if (isPlayingThisSurah) {
+                                    if (isAr) "إيقاف" else "Pause"
+                                } else {
+                                    if (isAr) "تشغيل السورة" else "Play Surah"
+                                }
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { onToggleRepeat(!audioState.isRepeatEnabled) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Repeat,
+                                    contentDescription = "Repeat Ayah",
+                                    tint = if (audioState.isRepeatEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            if (detail.summary.number < 114) {
+                                OutlinedButton(
+                                    onClick = { onNextSurah(detail.summary.number + 1) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(if (isAr) "التالية" else "Next")
+                                    Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(detail.ayahs, key = { _, a -> a.globalNumber }) { index, ayah ->
+                        val isActive = index == activeAyahIndex && audioState.kind == AudioSourceKind.QURAN
+                        val isBookmarked = preferences.bookmarks.any {
+                            it.surahNumber == detail.summary.number && it.ayahNumber == ayah.numberInSurah
+                        }
+
+                        GlassCard(
+                            containerColor = if (isActive) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                            },
+                            borderColor = if (isActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "${detail.summary.number}:${ayah.numberInSurah}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { onPlayAyah(detail, index) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = "Play Ayah ${ayah.numberInSurah}",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    val ttsText = if (isAr && ayah.arabicTafsir.isNotBlank()) {
+                                        ayah.arabicTafsir
+                                    } else {
+                                        ayah.englishTranslation
+                                    }
+                                    if (ttsText.isNotBlank()) {
+                                        IconButton(
+                                            onClick = {
+                                                onSpeakText(
+                                                    if (isAr) {
+                                                        "تفسير ${detail.summary.arabicName} (${ayah.numberInSurah})"
+                                                    } else {
+                                                        "${detail.summary.englishName} ${ayah.numberInSurah}"
+                                                    },
+                                                    ttsText,
+                                                    if (isAr) "Arabic" else "English"
+                                                )
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = "Listen to Tafsir or translation",
+                                                tint = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { onToggleBookmark(detail.summary, ayah) }) {
+                                        Icon(
+                                            imageVector = if (isBookmarked) {
+                                                Icons.Default.Bookmark
+                                            } else {
+                                                Icons.Default.BookmarkBorder
+                                            },
+                                            contentDescription = "Bookmark Ayah",
+                                            tint = if (isBookmarked) {
+                                                MaterialTheme.colorScheme.tertiary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = ayah.arabicText,
+                                fontFamily = AmiriFontFamily,
+                                fontSize = preferences.quranFontSizeSp.sp,
+                                lineHeight = (preferences.quranFontSizeSp * 1.7f).sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            if (showTranslation && ayah.englishTranslation.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = ayah.englishTranslation,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            if (showTafsir && ayah.arabicTafsir.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            text = if (isAr) "التفسير الميسر" else "Tafsir Al-Muyassar",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = ayah.arabicTafsir,
+                                            fontFamily = AmiriFontFamily,
+                                            fontSize = 17.sp,
+                                            lineHeight = 28.sp,
+                                            textAlign = TextAlign.End,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        VexoraFooter(isArabic = isAr)
+                    }
+                }
+            }
+
+            SurahDetailUiState.Idle -> {}
+        }
+    }
+}

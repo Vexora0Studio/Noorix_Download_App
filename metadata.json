@@ -1,0 +1,6 @@
+{
+  "name": "نوريكس",
+  "description": "نوريكس — تطبيق إسلامي شامل من استوديو فيكسورا لمواقيت الصلاة والأذان، اتجاه القبلة، القرآن الكريم، تعليم الوضوء والصلاة، والأذكار اليومية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
