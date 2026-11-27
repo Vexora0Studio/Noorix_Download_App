@@ -25,9 +25,13 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
@@ -82,6 +86,13 @@ fun HomeScreen(
     onNavigateToAdhkar: () -> Unit,
     onNavigateToDownloads: () -> Unit,
     onNavigateToApkDownload: () -> Unit,
+    onNavigateToAi: () -> Unit,
+    onNavigateToDailyTasks: () -> Unit,
+    onNavigateToMemorization: () -> Unit,
+    onNavigateToGames: () -> Unit,
+    onNavigateToSecurity: () -> Unit,
+    onNavigateToWhatsNew: () -> Unit,
+    dailyTasksTodayPercent: Int,
     onRetryPrayers: () -> Unit,
     onSpeakText: (String, String, String) -> Unit
 ) {
@@ -543,6 +554,135 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = if (isAr) "إصدارات Vexora Studio ودليل التثبيت" else "GitHub Releases & Android install guide",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (isAr) "فتح" else "Open",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                // NOORIX v2.0 Major Update Hub
+                GlassCard(
+                    onClick = onNavigateToWhatsNew,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    modifier = Modifier.testTag("home_v2_whats_new_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isAr) "NOORIX v2.0 • التحديث الرئيسي الجديد" else "NOORIX v2.0 • Major Update",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (isAr) {
+                                    "المساعد الذكي • المهام اليومية • الحفظ • ألعاب القرآن • الأمان"
+                                } else {
+                                    "Noorix AI • Daily Tasks • Memorization • 2D Games • Security"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = if (isAr) "الجديد" else "What's New",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DashboardShortcutTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("shortcut_noorix_ai"),
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Noorix AI",
+                        subtitle = if (isAr) "مساعد إسلامي ذكي" else "Islamic AI Assistant",
+                        onClick = onNavigateToAi
+                    )
+                    DashboardShortcutTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("shortcut_daily_tasks"),
+                        icon = Icons.Default.TaskAlt,
+                        title = if (isAr) "المهام اليومية" else "Daily Tasks",
+                        subtitle = if (isAr) "إنجاز اليوم $dailyTasksTodayPercent%" else "Today $dailyTasksTodayPercent%",
+                        onClick = onNavigateToDailyTasks
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DashboardShortcutTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("shortcut_memorization"),
+                        icon = Icons.Default.Psychology,
+                        title = if (isAr) "حفظ القرآن" else "Memorization",
+                        subtitle = if (isAr) "إخفاء كلمات وتسميع" else "Hide Words & Recite",
+                        onClick = onNavigateToMemorization
+                    )
+                    DashboardShortcutTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("shortcut_quran_games"),
+                        icon = Icons.Default.Extension,
+                        title = if (isAr) "ألعاب القرآن" else "Quran Games",
+                        subtitle = if (isAr) "٥ ألعاب تعليمية 2D" else "5 Offline 2D Games",
+                        onClick = onNavigateToGames
+                    )
+                }
+                GlassCard(
+                    onClick = onNavigateToSecurity,
+                    modifier = Modifier.testTag("shortcut_security_privacy")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = "Security and Privacy",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = if (isAr) "الأمان والخصوصية" else "Security & Privacy",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) "إدارة التسجيلات المحلية، المحادثات، وحماية الحساب" else "Local audio privacy, AI history & security info",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

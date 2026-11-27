@@ -114,6 +114,12 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private val networkMonitor = NetworkMonitor(application)
     val audioPlayer = AdhanAndQuranAudioPlayer()
     val ttsPlayer = GeminiTtsPlayer()
+    val v2 = NoorixV2FeatureController(
+        application = application,
+        scope = viewModelScope,
+        repository = repository,
+        notificationScheduler = notificationScheduler
+    )
 
     val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
     val downloadTaskState: StateFlow<DownloadTaskState> = repository.downloadManager.taskState
@@ -247,6 +253,13 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             }
             notificationScheduler.scheduleAdhkarReminders(
                 enabled = preferences.value.adhkarRemindersEnabled,
+                language = language
+            )
+            val tasksSnapshot = v2.dailyTasks.value
+            notificationScheduler.scheduleDailyTasksReminder(
+                enabled = tasksSnapshot.reminderEnabled,
+                hour = tasksSnapshot.reminderHour,
+                minute = tasksSnapshot.reminderMinute,
                 language = language
             )
         }
@@ -1307,5 +1320,6 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         compassManager.stop()
         audioPlayer.stop()
         ttsPlayer.stop()
+        v2.release()
     }
 }

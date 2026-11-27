@@ -1,12 +1,12 @@
 {
-  "tagName": "v1.0",
-  "releaseName": "Noorix Official Release v1.0",
-  "versionCode": 1,
+  "tagName": "v2.0",
+  "releaseName": "Noorix Official Release v2.0",
+  "versionCode": 2,
   "applicationId": "com.aistudio.noorix.vxmzpk",
-  "publishedAtIso": "2026-11-27T09:20:46Z",
-  "sha256": "b4fa2bb9ede7f7e5e0abdd323b5815d11c952755935a9216a8581f98b2627277",
-  "fileName": "Noorix_Download_App-v1.0.apk",
-  "sizeBytes": 24193584,
-  "downloadUrl": "./apk/Noorix_Download_App-v1.0.apk",
-  "releaseNotes": "الإصدار الرسمي الأول من تطبيق Noorix (مواقيت الصلاة والأذان، القرآن الكريم، القبلة، الأذكار، تعليم الوضوء والصلاة، العمل بدون إنترنت) — Vexora Studio."
+  "publishedAtIso": "2026-11-27T14:20:00Z",
+  "sha256": "3e6c6f2f7f47f2ba80f438284cd7bc25d653d8310b1ca311638f4ec1f2cde33d",
+  "fileName": "Noorix_Download_App-v2.0.apk",
+  "sizeBytes": 24847873,
+  "downloadUrl": "./apk/Noorix_Download_App-v2.0.apk",
+  "releaseNotes": "تحديث NOORIX v2.0 الرئيسي من Vexora Studio: مساعد Noorix AI الإسلامي، المهام الإسلامية اليومية وإحصائياتها، حفظ القرآن الكريم والتسميع الصوتي الخاص، ٥ ألعاب قرآنية تعليمية ثنائية الأبعاد، وشاشة الأمان والخصوصية مع الحفاظ على جميع ميزات الأوفلاين والصلوات والأذان والقرآن."
 }

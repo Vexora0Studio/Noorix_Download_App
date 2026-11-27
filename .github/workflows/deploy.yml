@@ -24,7 +24,7 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Assemble and verify GitHub Pages output
+      - name: Security scan & verify GitHub Pages output
         run: |
           rm -rf _site
           mkdir -p _site
@@ -34,8 +34,12 @@ jobs:
           test -f _site/404.html
           test -f _site/assets/noorix-icon.png
           test -f _site/manifest.webmanifest
-          test -f _site/apk/Noorix_Download_App-v1.0.apk
+          test -f _site/apk/Noorix_Download_App-v2.0.apk
           test -f _site/apk/release-info.json
+          if grep -rnE '(AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|\.innerHTML\s*=)' _site/*.html; then
+            echo "Security check failed: sensitive token or unsafe innerHTML detected!"
+            exit 1
+          fi
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

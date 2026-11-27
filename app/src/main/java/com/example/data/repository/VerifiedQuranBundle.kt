@@ -1,0 +1,402 @@
+package com.example.data.repository
+
+import com.example.data.model.AyahItem
+import com.example.data.model.SurahDetail
+import com.example.data.model.SurahSummary
+
+data class VerifiedQuizQuestion(
+    val id: String,
+    val questionAr: String,
+    val questionEn: String,
+    val optionsAr: List<String>,
+    val optionsEn: List<String>,
+    val correctIndex: Int,
+    val explanationAr: String,
+    val explanationEn: String,
+    val difficulty: Int // 1=Easy, 2=Medium, 3=Hard
+)
+
+/**
+ * Verified canonical Arabic Quran text & factual Surah/Quran structure metadata.
+ * Memorization exercises and 2D educational games use ONLY these verified texts
+ * and locally downloaded authentic Surahs from OfflineDownloadManager (never AI-generated).
+ */
+object VerifiedQuranBundle {
+
+    val bundledSurahs: List<SurahDetail> = listOf(
+        SurahDetail(
+            summary = SurahSummary(1, "سُورَةُ ٱلْفَاتِحَةِ", "Al-Faatiha", "The Opening", "Meccan", 7),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 1, "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "In the name of Allah, the Entirely Merciful, the Especially Merciful."),
+                ayah(2, 2, "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ", "All praise is due to Allah, Lord of the worlds."),
+                ayah(3, 3, "الرَّحْمَٰنِ الرَّحِيمِ", "The Entirely Merciful, the Especially Merciful."),
+                ayah(4, 4, "مَالِكِ يَوْمِ الدِّينِ", "Sovereign of the Day of Recompense."),
+                ayah(5, 5, "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", "It is You we worship and You we ask for help."),
+                ayah(6, 6, "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ", "Guide us to the straight path."),
+                ayah(7, 7, "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ", "The path of those upon whom You have bestowed favor, not of those who have evoked anger or of those who are astray.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(94, "سُورَةُ الشَّرْحِ", "Ash-Sharh", "The Relief", "Meccan", 8),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6091, "أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ", "Did We not expand for you your breast?"),
+                ayah(2, 6092, "وَوَضَعْنَا عَنكَ وِزْرَكَ", "And We removed from you your burden."),
+                ayah(3, 6093, "الَّذِي أَنقَضَ ظَهْرَكَ", "Which had weighed upon your back."),
+                ayah(4, 6094, "وَرَفَعْنَا لَكَ ذِكْرَكَ", "And raised high for you your repute."),
+                ayah(5, 6095, "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا", "For indeed, with hardship will be ease."),
+                ayah(6, 6096, "إِنَّ مَعَ الْعُسْرِ يُسْرًا", "Indeed, with hardship will be ease."),
+                ayah(7, 6097, "فَإِذَا فَرَغْتَ فَانصَبْ", "So when you have finished, then stand up for worship."),
+                ayah(8, 6098, "وَإِلَىٰ رَبِّكَ فَارْغَب", "And to your Lord direct your longing.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(95, "سُورَةُ التِّينِ", "At-Tin", "The Fig", "Meccan", 8),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6099, "وَالتِّينِ وَالزَّيْتُونِ", "By the fig and the olive"),
+                ayah(2, 6100, "وَطُورِ سِينِينَ", "And Mount Sinai"),
+                ayah(3, 6101, "وَهَٰذَا الْبَلَدِ الْأَمِينِ", "And this secure city [Makkah],"),
+                ayah(4, 6102, "لَقَدْ خَلَقْنَا الْإِنسَانَ فِي أَحْسَنِ تَقْوِيمٍ", "We have certainly created man in the best of stature;"),
+                ayah(5, 6103, "ثُمَّ رَدَدْنَاهُ أَسْفَلَ سَافِلِينَ", "Then We return him to the lowest of the low,"),
+                ayah(6, 6104, "إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ فَلَهُمْ أَجْرٌ غَيْرُ مَمْنُونٍ", "Except for those who believe and do righteous deeds, for they will have a reward uninterrupted."),
+                ayah(7, 6105, "فَمَا يُكَذِّبُكَ بَعْدُ بِالدِّينِ", "So what yet causes you to deny the Recompense?"),
+                ayah(8, 6106, "أَلَيْسَ اللَّهُ بِأَحْكَمِ الْحَاكِمِينَ", "Is not Allah the most just of judges?")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(97, "سُورَةُ الْقَدْرِ", "Al-Qadr", "The Power", "Meccan", 5),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6126, "إِنَّا أَنزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ", "Indeed, We sent the Quran down during the Night of Decree."),
+                ayah(2, 6127, "وَمَا أَدْرَاكَ مَا لَيْلَةُ الْقَدْرِ", "And what can make you know what is the Night of Decree?"),
+                ayah(3, 6128, "لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ", "The Night of Decree is better than a thousand months."),
+                ayah(4, 6129, "تَنَزَّلُ الْمَلَائِكَةُ وَالرُّوحُ فِيهَا بِإِذْنِ رَبِّهِم مِّن كُلِّ أَمْرٍ", "The angels and the Spirit descend therein by permission of their Lord for every matter."),
+                ayah(5, 6130, "سَلَامٌ هِيَ حَتَّىٰ مَطْلَعِ الْفَجْرِ", "Peace it is until the emergence of dawn.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(103, "سُورَةُ الْعَصْرِ", "Al-Asr", "The Declining Day", "Meccan", 3),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6177, "وَالْعَصْرِ", "By time,"),
+                ayah(2, 6178, "إِنَّ الْإِنسَانَ لَفِي خُسْرٍ", "Indeed, mankind is in loss,"),
+                ayah(3, 6179, "إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ", "Except for those who have believed and done righteous deeds and advised each other to truth and advised each other to patience.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(105, "سُورَةُ الْفِيلِ", "Al-Fil", "The Elephant", "Meccan", 5),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6189, "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَابِ الْفِيلِ", "Have you not considered how your Lord dealt with the companions of the elephant?"),
+                ayah(2, 6190, "أَلَمْ يَجْعَلْ كَيْدَهُمْ فِي تَضْلِيلٍ", "Did He not make their plan into misguidance?"),
+                ayah(3, 6191, "وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ", "And He sent against them birds in flocks,"),
+                ayah(4, 6192, "تَرْمِيهِم بِحِجَارَةٍ مِّن سِجِّيلٍ", "Striking them with stones of hard clay,"),
+                ayah(5, 6193, "فَجَعَلَهُمْ كَعَصْفٍ مَّأْكُولٍ", "And He made them like eaten straw.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(106, "سُورَةُ قُرَيْشٍ", "Quraysh", "Quraysh", "Meccan", 4),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6194, "لِإِيلَافِ قُرَيْشٍ", "For the accustomed security of the Quraysh -"),
+                ayah(2, 6195, "إِيلَافِهِمْ رِحْلَةَ الشِّتَاءِ وَالصَّيْفِ", "Their accustomed security in the caravan of winter and summer -"),
+                ayah(3, 6196, "فَلْيَعْبُدُوا رَبَّ هَٰذَا الْبَيْتِ", "Let them worship the Lord of this House,"),
+                ayah(4, 6197, "الَّذِي أَطْعَمَهُم مِّن جُوعٍ وَآمَنَهُم مِّنْ خَوْفٍ", "Who has fed them, saving them from hunger and made them safe, saving them from fear.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(107, "سُورَةُ الْمَاعُونِ", "Al-Ma'un", "The Small Kindnesses", "Meccan", 7),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6198, "أَرَأَيْتَ الَّذِي يُكَذِّبُ بِالدِّينِ", "Have you seen the one who denies the Recompense?"),
+                ayah(2, 6199, "فَذَٰلِكَ الَّذِي يَدُعُّ الْيَتِيمَ", "For that is the one who drives away the orphan"),
+                ayah(3, 6200, "وَلَا يَحُضُّ عَلَىٰ طَعَامِ الْمِسْكِينِ", "And does not encourage the feeding of the poor."),
+                ayah(4, 6201, "فَوَيْلٌ لِّلْمُصَلِّينَ", "So woe to those who pray"),
+                ayah(5, 6202, "الَّذِينَ هُمْ عَن صَلَاتِهِمْ سَاهُونَ", "Who are heedless of their prayer -"),
+                ayah(6, 6203, "الَّذِينَ هُمْ يُرَاءُونَ", "Those who make show of their deeds"),
+                ayah(7, 6204, "وَيَمْنَعُونَ الْمَاعُونَ", "And withhold simple assistance.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(108, "سُورَةُ الْكَوْثَرِ", "Al-Kawthar", "The Abundance", "Meccan", 3),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6205, "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ", "Indeed, We have granted you Al-Kawthar."),
+                ayah(2, 6206, "فَصَلِّ لِرَبِّكَ وَانْحَرْ", "So pray to your Lord and sacrifice."),
+                ayah(3, 6207, "إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ", "Indeed, your enemy is the one cut off.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(109, "سُورَةُ الْكَافِرُونَ", "Al-Kafirun", "The Disbelievers", "Meccan", 6),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6208, "قُلْ يَا أَيُّهَا الْكَافِرُونَ", "Say, O disbelievers,"),
+                ayah(2, 6209, "لَا أَعْبُدُ مَا تَعْبُدُونَ", "I do not worship what you worship."),
+                ayah(3, 6210, "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ", "Nor are you worshippers of what I worship."),
+                ayah(4, 6211, "وَلَا أَنَا عَابِدٌ مَّا عَبَدتُّمْ", "Nor will I be a worshipper of what you worship."),
+                ayah(5, 6212, "وَلَا أَنتُمْ عَابِدُونَ مَا أَعْبُدُ", "Nor will you be worshippers of what I worship."),
+                ayah(6, 6213, "لَكُمْ دِينُكُمْ وَلِيَ دِينِ", "For you is your religion, and for me is my religion.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(110, "سُورَةُ النَّصْرِ", "An-Nasr", "The Divine Support", "Madinan", 3),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6214, "إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ", "When the victory of Allah has come and the conquest,"),
+                ayah(2, 6215, "وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا", "And you see the people entering into the religion of Allah in multitudes,"),
+                ayah(3, 6216, "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ إِنَّهُ كَانَ تَوَّابًا", "Then exalt Him with praise of your Lord and ask forgiveness of Him. Indeed, He is ever Accepting of repentance.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(111, "سُورَةُ الْمَسَدِ", "Al-Masad", "The Palm Fiber", "Meccan", 5),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6217, "تَبَّتْ يَدَا أَبِي لَهَبٍ وَتَبَّ", "May the hands of Abu Lahab be ruined, and ruined is he."),
+                ayah(2, 6218, "مَا أَغْنَىٰ عَنْهُ مَالُهُ وَمَا كَسَبَ", "His wealth will not avail him or that which he gained."),
+                ayah(3, 6219, "سَيَصْلَىٰ نَارًا ذَاتَ لَهَبٍ", "He will enter to burn in a Fire of blazing flame"),
+                ayah(4, 6220, "وَامْرَأَتُهُ حَمَّالَةَ الْحَطَبِ", "And his wife [as well] - the carrier of firewood."),
+                ayah(5, 6221, "فِي جِيدِهَا حَبْلٌ مِّن مَّسَدٍ", "Around her neck is a rope of twisted fiber.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(112, "سُورَةُ الْإِخْلَاصِ", "Al-Ikhlas", "The Sincerity", "Meccan", 4),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6222, "قُلْ هُوَ اللَّهُ أَحَدٌ", "Say, He is Allah, Who is One,"),
+                ayah(2, 6223, "اللَّهُ الصَّمَدُ", "Allah, the Eternal Refuge."),
+                ayah(3, 6224, "لَمْ يَلِدْ وَلَمْ يُولَدْ", "He neither begets nor is born,"),
+                ayah(4, 6225, "وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ", "Nor is there to Him any equivalent.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(113, "سُورَةُ الْفَلَقِ", "Al-Falaq", "The Daybreak", "Meccan", 5),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6226, "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ", "Say, I seek refuge in the Lord of daybreak"),
+                ayah(2, 6227, "مِن شَرِّ مَا خَلَقَ", "From the evil of that which He created"),
+                ayah(3, 6228, "وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ", "And from the evil of darkness when it settles"),
+                ayah(4, 6229, "وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ", "And from the evil of the blowers in knots"),
+                ayah(5, 6230, "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ", "And from the evil of an envier when he envies.")
+            )
+        ),
+        SurahDetail(
+            summary = SurahSummary(114, "سُورَةُ النَّاسِ", "An-Nas", "Mankind", "Meccan", 6),
+            reciterId = "verified-local",
+            ayahs = listOf(
+                ayah(1, 6231, "قُلْ أَعُوذُ بِرَبِّ النَّاسِ", "Say, I seek refuge in the Lord of mankind,"),
+                ayah(2, 6232, "مَلِكِ النَّاسِ", "The Sovereign of mankind,"),
+                ayah(3, 6233, "إِلَٰهِ النَّاسِ", "The God of mankind,"),
+                ayah(4, 6234, "مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ", "From the evil of the retreating whisperer -"),
+                ayah(5, 6235, "الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ", "Who whispers in the breasts of mankind -"),
+                ayah(6, 6236, "مِنَ الْجِنَّةِ وَالنَّاسِ", "From among the jinn and mankind.")
+            )
+        )
+    )
+
+    fun getBundledSurah(surahNumber: Int): SurahDetail? =
+        bundledSurahs.firstOrNull { it.summary.number == surahNumber }
+
+    val surahQuizBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "sq1",
+            questionAr = "ما عدد آيات سورة الفاتحة؟",
+            questionEn = "How many verses (Ayahs) are in Surah Al-Faatiha?",
+            optionsAr = listOf("٥ آيات", "٧ آيات", "١٠ آيات", "٦ آيات"),
+            optionsEn = listOf("5 Ayahs", "7 Ayahs", "10 Ayahs", "6 Ayahs"),
+            correctIndex = 1,
+            explanationAr = "سورة الفاتحة مكية وعدد آياتها ٧ آيات وتُسمى أم الكتاب.",
+            explanationEn = "Surah Al-Faatiha is Meccan and consists of 7 verified Ayahs.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sq2",
+            questionAr = "ما هي أقصر سورة في القرآن الكريم وعدد آياتها ٣ آيات؟",
+            questionEn = "Which Surah is known as the shortest Surah (3 Ayahs, shortest text)?",
+            optionsAr = listOf("سورة الكوثر", "سورة الإخلاص", "سورة الناس", "سورة الفيل"),
+            optionsEn = listOf("Surah Al-Kawthar", "Surah Al-Ikhlas", "Surah An-Nas", "Surah Al-Fil"),
+            correctIndex = 0,
+            explanationAr = "سورة الكوثر (السورة ١٠٨) هي أقصر سورة في القرآن الكريم.",
+            explanationEn = "Surah Al-Kawthar (Surah 108) has 3 short Ayahs.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sq3",
+            questionAr = "ما نوع سورة النصر من حيث النزول؟",
+            questionEn = "Where was Surah An-Nasr (110) revealed?",
+            optionsAr = listOf("مكية", "مدنية", "غير محددة", "نزلت في الحبشة"),
+            optionsEn = listOf("Meccan", "Madinan", "Unspecified", "Abyssinia"),
+            correctIndex = 1,
+            explanationAr = "سورة النصر سورة مدنية عدد آياتها ٣ آيات.",
+            explanationEn = "Surah An-Nasr is a Madinan Surah of 3 Ayahs.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "sq4",
+            questionAr = "ما ترتيب سورة الإخلاص في المصحف الشريف؟",
+            questionEn = "What is the Mushaf number of Surah Al-Ikhlas?",
+            optionsAr = listOf("١١٠", "١١٢", "١١٣", "١١٤"),
+            optionsEn = listOf("110", "112", "113", "114"),
+            correctIndex = 1,
+            explanationAr = "سورة الإخلاص رقمها ١١٢ وتليها الفلق (١١٣) والناس (١١٤).",
+            explanationEn = "Surah Al-Ikhlas is Surah 112, followed by Al-Falaq (113) and An-Nas (114).",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sq5",
+            questionAr = "أي سورة تبدأ بقوله تعالى: «وَالْعَصْرِ»؟",
+            questionEn = "Which Surah begins with «وَالْعَصْرِ» (By time)?",
+            optionsAr = listOf("سورة القدر", "سورة العصر", "سورة التين", "سورة الشرح"),
+            optionsEn = listOf("Surah Al-Qadr", "Surah Al-Asr", "Surah At-Tin", "Surah Ash-Sharh"),
+            correctIndex = 1,
+            explanationAr = "سورة العصر ترتيبها ١٠٣ وعدد آياتها ٣ آيات.",
+            explanationEn = "Surah Al-Asr is Surah 103 and contains 3 Ayahs.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sq6",
+            questionAr = "في أي سورة ورد قوله تعالى: «فَإِنَّ مَعَ الْعُسْرِ يُسْرًا»؟",
+            questionEn = "In which Surah does «فَإِنَّ مَعَ الْعُسْرِ يُسْرًا» appear?",
+            optionsAr = listOf("سورة الشرح", "سورة قريش", "سورة الفلق", "سورة التين"),
+            optionsEn = listOf("Surah Ash-Sharh", "Surah Quraysh", "Surah Al-Falaq", "Surah At-Tin"),
+            correctIndex = 0,
+            explanationAr = "وردت في الآية ٥ و٦ من سورة الشرح (السورة ٩٤).",
+            explanationEn = "It appears in verses 5 and 6 of Surah Ash-Sharh (Surah 94).",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "sq7",
+            questionAr = "ما عدد آيات سورة النبأ أو سورة الناس؟ (اختر عدد آيات سورة الناس)",
+            questionEn = "How many verses are in the final Surah of the Quran, Surah An-Nas (114)?",
+            optionsAr = listOf("٥ آيات", "٦ آيات", "٤ آيات", "٧ آيات"),
+            optionsEn = listOf("5 Ayahs", "6 Ayahs", "4 Ayahs", "7 Ayahs"),
+            correctIndex = 1,
+            explanationAr = "سورة الناس هي السورة ١١٤ وعدد آياتها ٦ آيات.",
+            explanationEn = "Surah An-Nas (Surah 114) has 6 Ayahs.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sq8",
+            questionAr = "أي سورة في القرآن الكريم لا تبدأ بالبسملة؟",
+            questionEn = "Which Surah in the Holy Quran does not begin with Bismillah?",
+            optionsAr = listOf("سورة التوبة", "سورة الأنفال", "سورة النمل", "سورة يس"),
+            optionsEn = listOf("Surah At-Tawbah", "Surah Al-Anfal", "Surah An-Naml", "Surah Ya-Sin"),
+            correctIndex = 0,
+            explanationAr = "سورة التوبة (السورة رقم ٩) هي الوحيدة التي لا تبدأ بالبسملة.",
+            explanationEn = "Surah At-Tawbah (Surah 9) is the only Surah without an opening Bismillah.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "sq9",
+            questionAr = "ما هي السورة التي تحتوي على بسملتين (في أولها وفي منتصفها)؟",
+            questionEn = "Which Surah contains two instances of Bismillah (opening + inside the Surah)?",
+            optionsAr = listOf("سورة النمل", "سورة النحل", "سورة القصص", "سورة مريم"),
+            optionsEn = listOf("Surah An-Naml", "Surah An-Nahl", "Surah Al-Qasas", "Surah Maryam"),
+            correctIndex = 0,
+            explanationAr = "توجد البسملة الثانية في سورة النمل الآية ٣٠ في رسالة نبي الله سليمان عليه السلام.",
+            explanationEn = "The second Bismillah appears in Surah An-Naml verse 30.",
+            difficulty = 3
+        )
+    )
+
+    val quranKnowledgeBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "qk1",
+            questionAr = "كم عدد سور القرآن الكريم؟",
+            questionEn = "How many Surahs are in the Holy Quran?",
+            optionsAr = listOf("١١٠ سور", "١١٤ سورة", "١٢٠ سورة", "١١٢ سورة"),
+            optionsEn = listOf("110 Surahs", "114 Surahs", "120 Surahs", "112 Surahs"),
+            correctIndex = 1,
+            explanationAr = "يتكون المصحف الشريف من ١١٤ سورة مرتبة من الفاتحة إلى الناس.",
+            explanationEn = "The Mushaf contains 114 Surahs from Al-Faatiha to An-Nas.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "qk2",
+            questionAr = "كم عدد أجزاء القرآن الكريم؟",
+            questionEn = "How many Juz (parts) divide the Holy Quran?",
+            optionsAr = listOf("٢٠ جزءاً", "٢٥ جزءاً", "٣٠ جزءاً", "٤٠ جزءاً"),
+            optionsEn = listOf("20 Juz", "25 Juz", "30 Juz", "40 Juz"),
+            correctIndex = 2,
+            explanationAr = "يُقسم القرآن الكريم إلى ٣٠ جزءاً لتسهيل التلاوة الشهرية والختم.",
+            explanationEn = "The Quran is divided into 30 Juz to facilitate daily/monthly reading.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "qk3",
+            questionAr = "ما أطول سورة في القرآن الكريم؟",
+            questionEn = "Which is the longest Surah in the Holy Quran?",
+            optionsAr = listOf("سورة آل عمران", "سورة البقرة", "سورة النساء", "سورة المائدة"),
+            optionsEn = listOf("Al Imran", "Al-Baqarah", "An-Nisa", "Al-Ma'idah"),
+            correctIndex = 1,
+            explanationAr = "سورة البقرة مدنية وعدد آياتها ٢٨٦ آية وهي أطول سور القرآن.",
+            explanationEn = "Surah Al-Baqarah has 286 verses and is the longest Surah.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "qk4",
+            questionAr = "في أي شهر نزل القرآن الكريم؟",
+            questionEn = "In which Islamic month was the revelation of the Quran begun?",
+            optionsAr = listOf("شعبان", "رمضان", "ذو الحجة", "محرم"),
+            optionsEn = listOf("Sha'ban", "Ramadan", "Dhul-Hijjah", "Muharram"),
+            correctIndex = 1,
+            explanationAr = "قال تعالى: ﴿شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ﴾.",
+            explanationEn = "As stated in Surah Al-Baqarah (2:185): Ramadan.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "qk5",
+            questionAr = "ما هي السورتان اللتان تُعرفان بالمعوذتين؟",
+            questionEn = "Which two Surahs are known together as Al-Mu'awwidhatayn?",
+            optionsAr = listOf("الفلق والناس", "الإخلاص والكوثر", "الكافرون والنصر", "العصر والتين"),
+            optionsEn = listOf("Al-Falaq & An-Nas", "Al-Ikhlas & Al-Kawthar", "Al-Kafirun & An-Nasr", "Al-Asr & At-Tin"),
+            correctIndex = 0,
+            explanationAr = "المعوذتان هما سورة الفلق (١١٣) وسورة الناس (١١٤).",
+            explanationEn = "Al-Falaq (113) and An-Nas (114) are Al-Mu'awwidhatayn.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "qk6",
+            questionAr = "ما اسم السورة التي سُميت بقلب القرآن في بعض المأثور وتبدأ بـ «يس»؟",
+            questionEn = "Which Surah opens with the letters «يس»?",
+            optionsAr = listOf("سورة يس", "سورة طه", "سورة ق", "سورة ص"),
+            optionsEn = listOf("Surah Ya-Sin", "Surah Ta-Ha", "Surah Qaf", "Surah Sad"),
+            correctIndex = 0,
+            explanationAr = "سورة يس هي السورة رقم ٣٦ في المصحف الشريف.",
+            explanationEn = "Surah Ya-Sin is Surah 36 in the Quran.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "qk7",
+            questionAr = "ما رقم آية الكرسي في سورة البقرة؟",
+            questionEn = "What is the verse number of Ayat al-Kursi in Surah Al-Baqarah?",
+            optionsAr = listOf("الآية ٢٥٠", "الآية ٢٥٥", "الآية ٢٨٦", "الآية ١٨٥"),
+            optionsEn = listOf("Verse 250", "Verse 255", "Verse 286", "Verse 185"),
+            correctIndex = 1,
+            explanationAr = "آية الكرسي هي الآية ٢٥٥ من سورة البقرة.",
+            explanationEn = "Ayat al-Kursi is verse 255 of Surah Al-Baqarah.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "qk8",
+            questionAr = "ما اسم الليلة المباركة التي أُنزل فيها القرآن وهي خير من ألف شهر؟",
+            questionEn = "What is the blessed night described as better than a thousand months?",
+            optionsAr = listOf("ليلة القدر", "ليلة الجمعة", "أول محرم", "النصف من شعبان"),
+            optionsEn = listOf("Laylat al-Qadr", "Friday night", "1st Muharram", "Mid-Sha'ban"),
+            correctIndex = 0,
+            explanationAr = "ذكرت سورة القدر: ﴿لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ﴾.",
+            explanationEn = "Surah Al-Qadr states: Laylat al-Qadr is better than a thousand months.",
+            difficulty = 1
+        )
+    )
+
+    private fun ayah(inSurah: Int, global: Int, ar: String, en: String): AyahItem = AyahItem(
+        numberInSurah = inSurah,
+        globalNumber = global,
+        arabicText = ar,
+        englishTranslation = en,
+        arabicTafsir = "",
+        audioUrl = ""
+    )
+}

@@ -82,13 +82,19 @@ import com.example.ui.components.IslamicGeometricBackground
 import com.example.ui.components.NoorixTopHeader
 import com.example.ui.screens.AdhkarScreen
 import com.example.ui.screens.ApkDownloadScreen
+import com.example.ui.screens.DailyTasksScreen
 import com.example.ui.screens.DownloadCenterScreen
 import com.example.ui.screens.FullScreenAdhanOverlay
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
+import com.example.ui.screens.NoorixAiScreen
 import com.example.ui.screens.PrayerScreen
 import com.example.ui.screens.QiblaScreen
+import com.example.ui.screens.QuranGamesScreen
+import com.example.ui.screens.QuranMemorizationScreen
 import com.example.ui.screens.QuranScreen
+import com.example.ui.screens.SecurityPrivacyScreen
+import com.example.ui.screens.WhatsNewV2Screen
 import com.example.ui.theme.NoorixTheme
 import com.example.ui.viewmodel.NoorixViewModel
 
@@ -109,6 +115,12 @@ private enum class NoorixNavTab(
 private const val ROUTE_LEARN = "learn"
 private const val ROUTE_DOWNLOADS = "downloads"
 private const val ROUTE_APK_DOWNLOAD = "apk_download"
+private const val ROUTE_NOORIX_AI = "noorix_ai"
+private const val ROUTE_DAILY_TASKS = "daily_tasks"
+private const val ROUTE_MEMORIZATION = "memorization"
+private const val ROUTE_QURAN_GAMES = "quran_games"
+private const val ROUTE_SECURITY = "security_privacy"
+private const val ROUTE_WHATS_NEW = "whats_new_v2"
 
 private data class NotificationAdhanLaunch(
     val seq: Int = 0,
@@ -189,6 +201,22 @@ private fun NoorixRoot(
     val adhanPreloadState by viewModel.adhanPreloadState.collectAsStateWithLifecycle()
     val fullScreenAdhanState by viewModel.fullScreenAdhanState.collectAsStateWithLifecycle()
     val apkReleaseState by viewModel.apkReleaseState.collectAsStateWithLifecycle()
+
+    // NOORIX v2.0 StateFlows
+    val aiMessages by viewModel.v2.aiMessages.collectAsStateWithLifecycle()
+    val aiStreamingText by viewModel.v2.aiStreamingText.collectAsStateWithLifecycle()
+    val isAiLoading by viewModel.v2.isAiLoading.collectAsStateWithLifecycle()
+    val aiError by viewModel.v2.aiError.collectAsStateWithLifecycle()
+    val remainingAiQuota by viewModel.v2.remainingAiQuota.collectAsStateWithLifecycle()
+    val dailyTasksSnapshot by viewModel.v2.dailyTasks.collectAsStateWithLifecycle()
+    val dailyTaskError by viewModel.v2.dailyTaskError.collectAsStateWithLifecycle()
+    val memoUi by viewModel.v2.memoUi.collectAsStateWithLifecycle()
+    val memoProgress by viewModel.v2.memoProgress.collectAsStateWithLifecycle()
+    val recordingState by viewModel.v2.recordingState.collectAsStateWithLifecycle()
+    val gamesProgress by viewModel.v2.gamesProgress.collectAsStateWithLifecycle()
+    val activeGameRound by viewModel.v2.activeGameRound.collectAsStateWithLifecycle()
+    val privacySettings by viewModel.v2.privacySettings.collectAsStateWithLifecycle()
+    val privateRecordingsCount by viewModel.v2.privateRecordingsCount.collectAsStateWithLifecycle()
 
     val isArabic = preferences.language == AppLanguage.ARABIC
     var canScheduleExactAlarms by remember {
@@ -459,6 +487,13 @@ private fun NoorixRoot(
                                                 onNavigateToAdhkar = { navigateToTab(NoorixNavTab.ADHKAR.route) },
                                                 onNavigateToDownloads = { navigateToTab(ROUTE_DOWNLOADS) },
                                                 onNavigateToApkDownload = { navigateToTab(ROUTE_APK_DOWNLOAD) },
+                                                onNavigateToAi = { navigateToTab(ROUTE_NOORIX_AI) },
+                                                onNavigateToDailyTasks = { navigateToTab(ROUTE_DAILY_TASKS) },
+                                                onNavigateToMemorization = { navigateToTab(ROUTE_MEMORIZATION) },
+                                                onNavigateToGames = { navigateToTab(ROUTE_QURAN_GAMES) },
+                                                onNavigateToSecurity = { navigateToTab(ROUTE_SECURITY) },
+                                                onNavigateToWhatsNew = { navigateToTab(ROUTE_WHATS_NEW) },
+                                                dailyTasksTodayPercent = dailyTasksSnapshot.todayCompletionPercent(),
                                                 onRetryPrayers = { viewModel.refreshPrayerTimesFromCurrentPrefs() },
                                                 onSpeakText = { label, text, lang ->
                                                     viewModel.speakWithGeminiTts(label, text, lang)
@@ -645,6 +680,125 @@ private fun NoorixRoot(
                                                 onNavigateToQibla = { navigateToTab(NoorixNavTab.QIBLA.route) },
                                                 onNavigateToQuran = { navigateToTab(NoorixNavTab.QURAN.route) },
                                                 onNavigateToAdhkar = { navigateToTab(NoorixNavTab.ADHKAR.route) }
+                                            )
+                                        }
+
+                                        composable(ROUTE_NOORIX_AI) {
+                                            NoorixAiScreen(
+                                                preferences = preferences,
+                                                isOnline = isOnline,
+                                                messages = aiMessages,
+                                                streamingText = aiStreamingText,
+                                                isLoading = isAiLoading,
+                                                errorMessage = aiError,
+                                                remainingQuota = remainingAiQuota,
+                                                onSendMessage = { prompt ->
+                                                    viewModel.v2.sendAiMessage(prompt, isOnline, isArabic)
+                                                },
+                                                onClearChat = { viewModel.v2.clearAiChat() },
+                                                onDismissError = { viewModel.v2.dismissAiError() },
+                                                onSpeakText = { label, text, lang ->
+                                                    viewModel.speakWithGeminiTts(label, text, lang)
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(ROUTE_DAILY_TASKS) {
+                                            DailyTasksScreen(
+                                                preferences = preferences,
+                                                snapshot = dailyTasksSnapshot,
+                                                errorMessage = dailyTaskError,
+                                                onToggleTask = { viewModel.v2.toggleDailyTask(it) },
+                                                onAddCustomTask = { title, sub ->
+                                                    viewModel.v2.addCustomDailyTask(title, sub, isArabic)
+                                                },
+                                                onDeleteCustomTask = { viewModel.v2.deleteCustomDailyTask(it) },
+                                                onSetGoal = { viewModel.v2.setDailyTaskGoal(it) },
+                                                onToggleReminder = { enabled ->
+                                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                        val granted = ContextCompat.checkSelfPermission(
+                                                            context,
+                                                            Manifest.permission.POST_NOTIFICATIONS
+                                                        ) == PackageManager.PERMISSION_GRANTED
+                                                        if (!granted) {
+                                                            notificationPermissionLauncher.launch(
+                                                                Manifest.permission.POST_NOTIFICATIONS
+                                                            )
+                                                        }
+                                                    }
+                                                    viewModel.v2.setDailyTasksReminder(enabled, preferences.language)
+                                                },
+                                                onClearError = { viewModel.v2.clearDailyTaskError() },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(ROUTE_MEMORIZATION) {
+                                            QuranMemorizationScreen(
+                                                preferences = preferences,
+                                                memoUi = memoUi,
+                                                memoProgress = memoProgress,
+                                                recordingState = recordingState,
+                                                onSelectSurah = { viewModel.v2.selectMemoSurah(it, isOnline, isArabic) },
+                                                onSetAyahRange = { s, e -> viewModel.v2.setMemoAyahRange(s, e) },
+                                                onSetDifficulty = { viewModel.v2.setMemoDifficulty(it) },
+                                                onHideRandom = { viewModel.v2.regenerateHiddenWords() },
+                                                onToggleManualHide = { viewModel.v2.toggleManualWordHidden(it) },
+                                                onRevealSingle = { viewModel.v2.revealSingleWord(it) },
+                                                onRevealAll = { viewModel.v2.revealAllWords() },
+                                                onCompleteExercise = { viewModel.v2.completeMemorizationExercise(isArabic) },
+                                                onStartRecording = { viewModel.v2.startPrivateRecording(isArabic) },
+                                                onStopRecording = { viewModel.v2.stopPrivateRecording() },
+                                                onTogglePlayback = { viewModel.v2.togglePrivatePlayback(isArabic) },
+                                                onDeleteRecording = { viewModel.v2.deleteCurrentPrivateRecording() },
+                                                onSubmitTranscript = { viewModel.v2.submitRecitationTranscript(it, isArabic) },
+                                                onSubmitSelfAssessment = { viewModel.v2.submitManualSelfAssessment(it, isArabic) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(ROUTE_QURAN_GAMES) {
+                                            QuranGamesScreen(
+                                                preferences = preferences,
+                                                progress = gamesProgress,
+                                                activeRound = activeGameRound,
+                                                onStartGame = { game, diff, isDaily ->
+                                                    viewModel.v2.startGame(game, diff, isDaily)
+                                                },
+                                                onSelectOption = { viewModel.v2.answerOptionInGame(it) },
+                                                onTapArrangeWord = { viewModel.v2.tapArrangeWord(it) },
+                                                onUndoArrangeWord = { viewModel.v2.undoArrangeWord() },
+                                                onNextQuestion = { viewModel.v2.nextGameQuestion() },
+                                                onCloseRound = { viewModel.v2.closeActiveGame() },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(ROUTE_SECURITY) {
+                                            SecurityPrivacyScreen(
+                                                preferences = preferences,
+                                                privacySettings = privacySettings,
+                                                privateRecordingsCount = privateRecordingsCount,
+                                                aiHistoryCount = aiMessages.size,
+                                                onToggleSaveAiHistory = { viewModel.v2.setSaveAiChatHistory(it) },
+                                                onToggleLocalRecording = { viewModel.v2.setAllowVoiceRecordingLocally(it) },
+                                                onClearAiChat = { viewModel.v2.clearAiChat() },
+                                                onDeleteAllRecordings = { viewModel.v2.deleteAllPrivateRecordings() },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(ROUTE_WHATS_NEW) {
+                                            WhatsNewV2Screen(
+                                                preferences = preferences,
+                                                onOpenAi = { navigateToTab(ROUTE_NOORIX_AI) },
+                                                onOpenDailyTasks = { navigateToTab(ROUTE_DAILY_TASKS) },
+                                                onOpenMemorization = { navigateToTab(ROUTE_MEMORIZATION) },
+                                                onOpenGames = { navigateToTab(ROUTE_QURAN_GAMES) },
+                                                onOpenSecurity = { navigateToTab(ROUTE_SECURITY) },
+                                                onOpenApkDownload = { navigateToTab(ROUTE_APK_DOWNLOAD) },
+                                                onBack = { navController.popBackStack() }
                                             )
                                         }
                                     }

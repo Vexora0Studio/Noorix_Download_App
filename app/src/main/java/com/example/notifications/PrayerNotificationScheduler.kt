@@ -126,6 +126,29 @@ class PrayerNotificationScheduler(private val context: Context) {
         )
     }
 
+    fun scheduleDailyTasksReminder(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+        language: AppLanguage
+    ) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        PrayerNotificationReceiver.ensureChannel(manager)
+        val dailyTaskCode = 3003
+        if (!enabled) {
+            cancelAlarm(dailyTaskCode)
+            return
+        }
+        val isAr = language == AppLanguage.ARABIC
+        scheduleDailyHour(
+            requestCode = dailyTaskCode,
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+            title = if (isAr) "مهامك الإسلامية اليومية • نوريكس" else "Daily Islamic Tasks • Noorix",
+            body = if (isAr) "راجع قائمة عباداتك اليومية وتقدّمك في القرآن والأذكار" else "Review your daily worship checklist and Quran revision"
+        )
+    }
+
     private fun scheduleDailyHour(
         requestCode: Int,
         hour: Int,

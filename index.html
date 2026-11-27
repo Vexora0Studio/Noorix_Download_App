@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Noorix Official Download — تحميل تطبيق نوريكس الرسمي APK | Vexora Studio</title>
-  <meta name="description" content="الصفحة الرسمية لتحميل تطبيق Noorix (Noorix_Download_App) للأندرويد من تطوير Vexora Studio — مواقيت الصلاة والأذان والقرآن الكريم واتجاه القبلة والأذكار والعمل بدون إنترنت." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'self'; object-src 'none';" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Noorix v2.0 Official Download — تحميل تطبيق نوريكس الرسمي APK | Vexora Studio</title>
+  <meta name="description" content="الصفحة الرسمية لتحميل تطبيق Noorix v2.0 (Noorix_Download_App) للأندرويد من تطوير Vexora Studio — مواقيت الصلاة والأذان، القرآن الكريم، القبلة، المساعد الذكي Noorix AI، المهام اليومية، الحفظ والألعاب، والحماية المتقدمة." />
   <meta name="theme-color" content="#0EA5E9" />
   <link rel="canonical" href="https://vexora0studio.github.io/Noorix_Download_App/" />
   <link rel="icon" type="image/png" href="./assets/noorix-icon.png" />
@@ -697,6 +700,41 @@
           <h3 data-i18n="f8Title">العمل بدون إنترنت</h3>
           <p data-i18n="f8Desc">إمكانية تنزيل القرآن والأذان وحزم المحتوى للعمل الكامل في وضع الأوفلاين.</p>
         </article>
+        <article class="glass-card">
+          <div class="feat-icon">✨</div>
+          <h3 data-i18n="f9Title">مساعد Noorix AI الذكي</h3>
+          <p data-i18n="f9Desc">مساعد إسلامي باللغتين العربية والإنجليزية لشرح الآيات والوضوء والصلاة وخطط الحفظ.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">✅</div>
+          <h3 data-i18n="f10Title">المهام الإسلامية اليومية</h3>
+          <p data-i18n="f10Desc">متابعة الصلوات والأذكار والورد اليومي مع إحصائيات أسبوعية وشهرية وتذكيرات.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">🎙️</div>
+          <h3 data-i18n="f11Title">حفظ القرآن والتسميع الخاص</h3>
+          <p data-i18n="f11Desc">إخفاء الكلمات بـ ٣ مستويات مع تسجيل صوتي محلي خاص لا يُغادر جهازك.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">🧩</div>
+          <h3 data-i18n="f12Title">ألعاب القرآن 2D</h3>
+          <p data-i18n="f12Desc">٥ ألعاب تعليمية أوفلاين بنصوص قرآنية موثقة وتحدي يومي لترسيخ الحفظ.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- What's New v2.0 & Security Transparency -->
+    <section id="whatsnew-section" class="section">
+      <div class="glass-card">
+        <div class="section-head">
+          <h2 data-i18n="v2Heading">الجديد في NOORIX v2.0 والأمان</h2>
+          <p data-i18n="v2Sub">تحديث رئيسي يضيف الذكاء الاصطناعي والمهام والحفظ والألعاب وحماية البيانات</p>
+        </div>
+        <div class="steps-list">
+          <div class="step-item"><span class="step-num">AI</span><span data-i18n="v2i1">Noorix AI عبر Firebase AI Logic محمي بـ App Check وتحديد معدل الطلبات بدون أي مفاتيح سرية في الواجهة.</span></div>
+          <div class="step-item"><span class="step-num">2D</span><span data-i18n="v2i2">٥ ألعاب قرآنية تعليمية ثنائية الأبعاد + وحدة حفظ وتسميع تعمل بدون إنترنت بنصوص موثقة.</span></div>
+          <div class="step-item"><span class="step-num">🔒</span><span data-i18n="v2i3">حماية الصفحة بسياسات CSP، منع XSS، عزل التسجيلات محلياً، والتحقق من روابط GitHub الرسمية فقط.</span></div>
+        </div>
       </div>
     </section>
 
@@ -1019,8 +1057,30 @@
       renderReleases();
     }
 
+    function isSafeApkDownloadUrl(rawUrl) {
+      if (typeof rawUrl !== 'string') return false;
+      if (rawUrl.startsWith('./apk/') && rawUrl.endsWith('.apk') && !rawUrl.includes('..')) {
+        return true;
+      }
+      try {
+        const u = new URL(rawUrl);
+        return u.protocol === 'https:' && (
+          u.hostname === 'github.com' ||
+          u.hostname.endsWith('.githubusercontent.com') ||
+          u.hostname === 'vexora0studio.github.io'
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    function isValidRepoSlug(slug) {
+      return /^[A-Za-z0-9_.-]{1,64}\/[A-Za-z0-9_.-]{1,100}$/.test(slug);
+    }
+
     function renderReleases() {
       const dict = i18n[currentLang];
+      releasesDrawer.replaceChildren();
       if (!lastReleases.length) {
         metaVersion.textContent = '—';
         metaSize.textContent = '—';
@@ -1031,7 +1091,11 @@
         unavailableNotice.textContent = dict.unavailableExact;
         mainDownloadBtn.setAttribute('aria-disabled', 'true');
         mainDownloadBtn.href = '#';
-        releasesDrawer.innerHTML = `<p style="color:#475569;font-weight:700">${dict.unavailableExact}</p>`;
+        const p = document.createElement('p');
+        p.style.color = '#475569';
+        p.style.fontWeight = '700';
+        p.textContent = dict.unavailableExact;
+        releasesDrawer.appendChild(p);
         return;
       }
 
@@ -1043,18 +1107,36 @@
       metaStatus.className = 'meta-value status-available';
       unavailableNotice.style.display = 'none';
       mainDownloadBtn.setAttribute('aria-disabled', 'false');
-      mainDownloadBtn.href = latest.asset.browser_download_url;
-      mainDownloadBtn.setAttribute('download', latest.asset.name);
+      mainDownloadBtn.href = isSafeApkDownloadUrl(latest.asset.browser_download_url) ? latest.asset.browser_download_url : '#';
+      mainDownloadBtn.setAttribute('download', String(latest.asset.name || 'Noorix.apk'));
 
-      releasesDrawer.innerHTML = lastReleases.map(r => `
-        <div class="release-row">
-          <div>
-            <strong>${r.tagName}</strong> • <span>${r.asset.name}</span>
-            <div class="brand-sub">${formatBytes(r.asset.size)} • ${formatDate(r.publishedAt)}</div>
-          </div>
-          <a class="repo-btn" style="text-decoration:none" href="${r.asset.browser_download_url}" download="${r.asset.name}">APK ↓</a>
-        </div>
-      `).join('');
+      lastReleases.forEach(r => {
+        if (!isSafeApkDownloadUrl(r.asset.browser_download_url)) return;
+        const row = document.createElement('div');
+        row.className = 'release-row';
+
+        const left = document.createElement('div');
+        const tagStrong = document.createElement('strong');
+        tagStrong.textContent = r.tagName;
+        const sep = document.createTextNode(' • ');
+        const fileSpan = document.createElement('span');
+        fileSpan.textContent = r.asset.name;
+        const metaSub = document.createElement('div');
+        metaSub.className = 'brand-sub';
+        metaSub.textContent = `${formatBytes(r.asset.size)} • ${formatDate(r.publishedAt)}`;
+        left.append(tagStrong, sep, fileSpan, metaSub);
+
+        const link = document.createElement('a');
+        link.className = 'repo-btn';
+        link.style.textDecoration = 'none';
+        link.href = r.asset.browser_download_url;
+        link.setAttribute('download', String(r.asset.name || 'Noorix.apk'));
+        link.setAttribute('rel', 'noopener noreferrer');
+        link.textContent = 'APK ↓';
+
+        row.append(left, link);
+        releasesDrawer.appendChild(row);
+      });
     }
 
     async function fetchVerifiedHostedApk() {
@@ -1062,7 +1144,7 @@
         const metaRes = await fetch('./apk/release-info.json', { cache: 'no-store' });
         if (!metaRes.ok) return null;
         const info = await metaRes.json();
-        if (!info || !info.downloadUrl || !info.fileName) return null;
+        if (!info || !isSafeApkDownloadUrl(info.downloadUrl) || !info.fileName) return null;
 
         const headRes = await fetch(info.downloadUrl, { method: 'HEAD' });
         if (!headRes.ok) return null;
@@ -1070,7 +1152,7 @@
         const realSize = headerLen > 0 ? headerLen : Number(info.sizeBytes || 0);
 
         return {
-          tagName: info.tagName || 'v1.0',
+          tagName: info.tagName || 'v2.0',
           publishedAt: info.publishedAtIso || '',
           asset: {
             name: info.fileName,
@@ -1093,7 +1175,7 @@
       const cleaned = repoSlug.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/^\/+|\/+$/g, '');
       const ghReleases = [];
 
-      if (cleaned.includes('/')) {
+      if (isValidRepoSlug(cleaned)) {
         try {
           const res = await fetch(`https://api.github.com/repos/${cleaned}/releases?per_page=15`, {
             headers: { 'Accept': 'application/vnd.github+json' }
@@ -1107,8 +1189,7 @@
                   const apk = rel.assets.find(a =>
                     typeof a.name === 'string' &&
                     a.name.toLowerCase().endsWith('.apk') &&
-                    typeof a.browser_download_url === 'string' &&
-                    a.browser_download_url.startsWith('https://')
+                    isSafeApkDownloadUrl(a.browser_download_url)
                   );
                   if (apk && rel.tag_name) {
                     ghReleases.push({
@@ -1127,7 +1208,7 @@
 
       const hostedApk = await fetchVerifiedHostedApk();
       if (hostedApk && !ghReleases.some(r => r.tagName === hostedApk.tagName)) {
-        ghReleases.push(hostedApk);
+        ghReleases.unshift(hostedApk);
       }
 
       lastReleases = ghReleases;
