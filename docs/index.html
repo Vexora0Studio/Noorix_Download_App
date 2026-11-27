@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noorix Official Download — تحميل تطبيق نوريكس الرسمي APK | Vexora Studio</title>
+  <meta name="description" content="الصفحة الرسمية لتحميل تطبيق Noorix (Noorix_Download_App) للأندرويد من تطوير Vexora Studio — مواقيت الصلاة والأذان والقرآن الكريم واتجاه القبلة والأذكار والعمل بدون إنترنت." />
+  <meta name="theme-color" content="#0EA5E9" />
+  <link rel="canonical" href="https://vexora0studio.github.io/Noorix_Download_App/" />
+  <link rel="icon" type="image/png" href="./assets/noorix-icon.png" />
+  <link rel="apple-touch-icon" href="./assets/noorix-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta property="og:title" content="Noorix Official Download — Vexora Studio" />
+  <meta property="og:description" content="تطبيق Noorix هو رفيقك الإسلامي اليومي، يساعدك على معرفة مواقيت الصلاة والأذان وقراءة القرآن الكريم ومعرفة اتجاه القبلة والأذكار، مع إمكانية استخدام الموارد المحمّلة بدون إنترنت." />
+  <meta property="og:url" content="https://vexora0studio.github.io/Noorix_Download_App/" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sky-50: #F0F9FF;
+      --sky-100: #E0F2FE;
+      --sky-200: #BAE6FD;
+      --sky-500: #0EA5E9;
+      --sky-600: #0284C7;
+      --sky-700: #0369A1;
+      --ink-900: #0F172A;
+      --ink-600: #475569;
+      --white: #FFFFFF;
+      --glass: rgba(255, 255, 255, 0.84);
+      --border: rgba(14, 165, 233, 0.22);
+      --emerald: #059669;
+      --rose: #DC2626;
+      --shadow-soft: 0 18px 42px rgba(2, 132, 199, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Cairo', 'Outfit', system-ui, -apple-system, sans-serif;
+      color: var(--ink-900);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(186, 230, 253, 0.55), transparent 45%),
+        radial-gradient(circle at 88% 18%, rgba(125, 211, 252, 0.4), transparent 40%),
+        linear-gradient(180deg, var(--sky-50) 0%, var(--white) 55%, var(--sky-50) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.65;
+    }
+
+    .geo-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.065;
+      background-image: url("data:image/svg+xml,%3Csvg width='96' height='96' viewBox='0 0 96 96' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%230284C7' stroke-width='1.2'%3E%3Cpolygon points='48,10 57,33 82,33 62,48 70,72 48,58 26,72 34,48 14,33 39,33'/%3E%3Ccircle cx='48' cy='48' r='10'/%3E%3C/g%3E%3C/svg%3E");
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.08);
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--sky-700), var(--sky-500));
+      display: grid;
+      place-items: center;
+      color: var(--white);
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(14, 165, 233, 0.25);
+    }
+
+    .brand-mark img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--sky-700);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--ink-600);
+    }
+
+    .lang-btn {
+      border: 1px solid var(--border);
+      background: var(--sky-100);
+      color: var(--sky-700);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      min-height: 40px;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .lang-btn:hover {
+      background: var(--sky-200);
+      transform: translateY(-1px);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 30px;
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--white);
+      background: linear-gradient(135deg, #0369A1 0%, #0EA5E9 56%, #38BDF8 100%);
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 28px;
+    }
+
+    .hero-crescent {
+      position: absolute;
+      top: 16px;
+      inset-inline-end: 20px;
+      opacity: 0.16;
+      pointer-events: none;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 14px;
+      border-radius: 26px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #0C4A6E, #0284C7);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 18px 34px rgba(12, 74, 110, 0.35);
+    }
+
+    .hero-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hero h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(2.2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      margin-bottom: 4px;
+    }
+
+    .hero-subtitle-ar {
+      font-family: 'Amiri', serif;
+      font-size: clamp(1.4rem, 3vw, 1.9rem);
+      font-weight: 700;
+    }
+
+    .hero-subtitle-en {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      opacity: 0.9;
+      margin-bottom: 14px;
+    }
+
+    .hero-desc {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      font-size: 1.02rem;
+      opacity: 0.96;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn-primary,
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 24px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.98rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--white);
+      color: var(--sky-700);
+      border: none;
+      box-shadow: 0 10px 24px rgba(3, 105, 161, 0.22);
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--white);
+      border: 1.5px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .btn-primary:hover,
+    .btn-outline:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Section Headings */
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .section-head {
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--ink-900);
+    }
+
+    .section-head p {
+      color: var(--ink-600);
+      font-size: 0.95rem;
+    }
+
+    /* Features Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 14px;
+    }
+
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.08);
+      transition: transform 0.22s ease, border-color 0.22s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(14, 165, 233, 0.45);
+    }
+
+    .feat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--sky-100);
+      color: var(--sky-600);
+      display: grid;
+      place-items: center;
+      font-size: 1.3rem;
+      margin-bottom: 10px;
+    }
+
+    .glass-card h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .glass-card p {
+      font-size: 0.88rem;
+      color: var(--ink-600);
+    }
+
+    /* Download Card */
+    .download-card {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1.5px solid rgba(14, 165, 233, 0.35);
+      border-radius: 26px;
+      padding: 24px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .repo-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .repo-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .repo-input {
+      border: 1px solid var(--border);
+      background: var(--sky-50);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.88rem;
+      min-width: 220px;
+      color: var(--ink-900);
+    }
+
+    .repo-btn {
+      border: 1px solid var(--border);
+      background: var(--sky-100);
+      color: var(--sky-700);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      min-height: 38px;
+    }
+
+    .meta-table {
+      background: var(--sky-50);
+      border-radius: 18px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .meta-item {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 10px 14px;
+      border: 1px solid rgba(14, 165, 233, 0.14);
+    }
+
+    .meta-label {
+      font-size: 0.78rem;
+      color: var(--ink-600);
+      display: block;
+    }
+
+    .meta-value {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--ink-900);
+      word-break: break-word;
+    }
+
+    .status-available {
+      color: var(--emerald);
+    }
+
+    .status-unavailable {
+      color: var(--rose);
+    }
+
+    .unavailable-box {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .dl-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .btn-download-main {
+      background: linear-gradient(135deg, var(--sky-700), var(--sky-500));
+      color: var(--white);
+      border: none;
+      border-radius: 16px;
+      min-height: 52px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .btn-download-main[aria-disabled="true"] {
+      opacity: 0.5;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+
+    .btn-releases {
+      background: var(--white);
+      color: var(--sky-700);
+      border: 1.5px solid var(--sky-500);
+      border-radius: 16px;
+      min-height: 52px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.96rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .releases-drawer {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      display: none;
+    }
+
+    .releases-drawer.open {
+      display: block;
+    }
+
+    .release-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--sky-50);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    /* Screens Gallery */
+    .screens-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+
+    .screen-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.08);
+    }
+
+    .screen-header {
+      padding: 18px 14px;
+      color: var(--white);
+      background: linear-gradient(135deg, #0369A1, #0EA5E9);
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .screen-body {
+      padding: 12px 14px;
+    }
+
+    .screen-body h3 {
+      font-size: 0.96rem;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .screen-body p {
+      font-size: 0.8rem;
+      color: var(--ink-600);
+    }
+
+    /* Install Steps */
+    .steps-list {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--white);
+      border: 1px solid rgba(14, 165, 233, 0.16);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+
+    .step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--sky-100);
+      color: var(--sky-700);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .security-note {
+      background: var(--sky-100);
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      color: var(--sky-700);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 16px;
+      margin-bottom: 18px;
+    }
+
+    .footer-brand {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--sky-700);
+      letter-spacing: 0.08em;
+    }
+
+    .footer-line {
+      color: var(--ink-600);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="geo-bg" aria-hidden="true"></div>
+
+  <div class="container">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="./assets/noorix-icon.png" alt="Noorix Logo" onerror="this.style.display='none';this.parentElement.textContent='N';" />
+        </div>
+        <div>
+          <div class="brand-title" data-i18n="siteTitle">Noorix Official Download</div>
+          <div class="brand-sub" data-i18n="siteSub">Noorix_Download_App • Vexora Studio</div>
+        </div>
+      </div>
+      <button id="langToggle" class="lang-btn" type="button">English</button>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <svg class="hero-crescent" width="130" height="130" viewBox="0 0 120 120" fill="none">
+        <path d="M78 20A40 40 0 1 0 100 84A32 32 0 1 1 78 20Z" fill="#FFFFFF" />
+      </svg>
+      <div class="hero-badge" data-i18n="heroBadge">الصفحة الرسمية لتحميل أندرويد • Vexora Studio</div>
+      <div class="hero-icon">
+        <img src="./assets/noorix-icon.png" alt="Noorix App Icon" />
+      </div>
+      <h1 id="heroTitle">Noorix</h1>
+      <div class="hero-subtitle-ar">رفيقك الإسلامي اليومي</div>
+      <div class="hero-subtitle-en">Your Daily Islamic Companion</div>
+      <p class="hero-desc" data-i18n="heroDesc">
+        تطبيق Noorix هو رفيقك الإسلامي اليومي، يساعدك على معرفة مواقيت الصلاة والأذان وقراءة القرآن الكريم ومعرفة اتجاه القبلة والأذكار، مع إمكانية استخدام الموارد المحمّلة بدون إنترنت.
+      </p>
+      <div class="hero-actions">
+        <a href="#download-section" class="btn-primary" data-i18n="heroBtnDownload">تحميل التطبيق APK</a>
+        <a href="#features-section" class="btn-outline" data-i18n="heroBtnFeatures">استكشف المميزات</a>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features-section" class="section">
+      <div class="section-head">
+        <h2 data-i18n="featuresHeading">مميزات تطبيق Noorix</h2>
+        <p data-i18n="featuresSub">كل ما يحتاجه المسلم يومياً في واجهة هادئة وسريعة</p>
+      </div>
+      <div class="features-grid">
+        <article class="glass-card">
+          <div class="feat-icon">🕌</div>
+          <h3 data-i18n="f1Title">مواقيت الصلاة</h3>
+          <p data-i18n="f1Desc">حساب دقيق للصلوات الخمس مع التحديد التلقائي للموقع والمدن والحساب الفلكي أوفلاين.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">🔔</div>
+          <h3 data-i18n="f2Title">الأذان والتنبيهات</h3>
+          <p data-i18n="f2Desc">تنبيهات دقيقة عند دخول الوقت مع أصوات أذان متعددة وإعدادات مخصصة لكل صلاة.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">📖</div>
+          <h3 data-i18n="f3Title">القرآن الكريم</h3>
+          <p data-i18n="f3Desc">المصحف الكامل ١١٤ سورة بالرسم العثماني والتفسير الميسر والتلاوات والعلامات المرجعية.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">🧭</div>
+          <h3 data-i18n="f4Title">اتجاه القبلة</h3>
+          <p data-i18n="f4Desc">بوصلة تفاعلية تشير إلى الكعبة المشرفة بالدرجات والمسافة إلى مكة المكرمة.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">🤲</div>
+          <h3 data-i18n="f5Title">أذكار الصباح والمساء</h3>
+          <p data-i18n="f5Desc">أذكار موثقة لليوم والليلة وبعد الصلاة مع عداد تفاعلي ومفضلة وتذكيرات.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">💧</div>
+          <h3 data-i18n="f6Title">تعليم الوضوء والصلاة</h3>
+          <p data-i18n="f6Desc">دليل تعليمي مصور خطوة بخطوة للوضوء وحركات الصلاة من التكبير للتسليم.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">📿</div>
+          <h3 data-i18n="f7Title">المسبحة الإلكترونية</h3>
+          <p data-i18n="f7Desc">عداد تسبيح رقمي بأهداف ٣٣ و٩٩ و١٠٠ مع حفظ الإجمالي اليومي.</p>
+        </article>
+        <article class="glass-card">
+          <div class="feat-icon">📶</div>
+          <h3 data-i18n="f8Title">العمل بدون إنترنت</h3>
+          <p data-i18n="f8Desc">إمكانية تنزيل القرآن والأذان وحزم المحتوى للعمل الكامل في وضع الأوفلاين.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- APK Download Section -->
+    <section id="download-section" class="section">
+      <div class="download-card">
+        <div class="repo-bar">
+          <div>
+            <h2 data-i18n="dlTitle">تحميل Noorix APK الرسمي</h2>
+            <p class="brand-sub" data-i18n="dlSourceNote">يتم جلب بيانات الإصدار والحجم والرابط مباشرة من GitHub Releases</p>
+          </div>
+          <form id="repoForm" class="repo-form">
+            <input id="repoInput" class="repo-input" type="text" value="vexora0studio/Noorix_Download_App" aria-label="GitHub Repository owner/repo" />
+            <button class="repo-btn" type="submit" data-i18n="btnCheckRepo">تحقق</button>
+          </form>
+        </div>
+
+        <div class="meta-table">
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mApp">التطبيق (Application)</span>
+            <span class="meta-value">Noorix_Download_App</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mDev">المطور (Developer)</span>
+            <span class="meta-value">Vexora Studio</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mPlat">المنصة (Platform)</span>
+            <span class="meta-value">Android</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mFormat">الصيغة (Format)</span>
+            <span class="meta-value">APK</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mVersion">الإصدار الفعلي</span>
+            <span id="metaVersion" class="meta-value">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mSize">حجم ملف APK</span>
+            <span id="metaSize" class="meta-value">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mDate">تاريخ الإصدار</span>
+            <span id="metaDate" class="meta-value">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="mStatus">حالة التوفر</span>
+            <span id="metaStatus" class="meta-value">جاري التحقق...</span>
+          </div>
+        </div>
+
+        <div id="unavailableNotice" class="unavailable-box">ملف التطبيق غير متاح للتحميل حالياً.</div>
+
+        <div class="dl-actions">
+          <a id="mainDownloadBtn" class="btn-download-main" href="#" aria-disabled="true" data-i18n="btnMainDownload">تحميل Noorix APK الآن</a>
+          <button id="toggleReleasesBtn" class="btn-releases" type="button" data-i18n="btnAllReleases">عرض جميع الإصدارات</button>
+        </div>
+
+        <div id="releasesDrawer" class="releases-drawer"></div>
+      </div>
+    </section>
+
+    <!-- Screens Showcase -->
+    <section id="screens-section" class="section">
+      <div class="section-head">
+        <h2 data-i18n="screensHeading">شاشات تطبيق Noorix</h2>
+        <p data-i18n="screensSub">نظرة على الأقسام الأساسية داخل التطبيق</p>
+      </div>
+      <div class="screens-grid">
+        <div class="screen-card">
+          <div class="screen-header"><span>🌙</span><strong>Noorix</strong></div>
+          <div class="screen-body"><h3 data-i18n="s1Title">الصفحة الرئيسية</h3><p data-i18n="s1Sub">التاريخ الهجري والصلاة القادمة</p></div>
+        </div>
+        <div class="screen-card">
+          <div class="screen-header"><span>🕰️</span><strong>05 Prayers</strong></div>
+          <div class="screen-body"><h3 data-i18n="s2Title">مواقيت الصلاة</h3><p data-i18n="s2Sub">الجدول اليومي وطريقة الحساب</p></div>
+        </div>
+        <div class="screen-card">
+          <div class="screen-header"><span>🕌</span><strong>Adhan</strong></div>
+          <div class="screen-body"><h3 data-i18n="s3Title">شاشة الأذان</h3><p data-i18n="s3Sub">تنبيه كامل الشاشة مع التحكم</p></div>
+        </div>
+        <div class="screen-card">
+          <div class="screen-header"><span>🧭</span><strong>Qibla</strong></div>
+          <div class="screen-body"><h3 data-i18n="s4Title">بوصلة القبلة</h3><p data-i18n="s4Sub">اتجاه الكعبة والمسافة لمكة</p></div>
+        </div>
+        <div class="screen-card">
+          <div class="screen-header"><span>📖</span><strong>114 Surahs</strong></div>
+          <div class="screen-body"><h3 data-i18n="s5Title">القرآن الكريم</h3><p data-i18n="s5Sub">المصحف والتفسير والتلاوة</p></div>
+        </div>
+        <div class="screen-card">
+          <div class="screen-header"><span>📿</span><strong>Adhkar</strong></div>
+          <div class="screen-body"><h3 data-i18n="s6Title">الأذكار</h3><p data-i18n="s6Sub">الأذكار اليومية والمسبحة</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation Instructions -->
+    <section id="install-section" class="section">
+      <div class="glass-card">
+        <div class="section-head">
+          <h2 data-i18n="installHeading">طريقة تثبيت التطبيق على أندرويد</h2>
+          <p data-i18n="installSub">خطوات التثبيت المباشر على هواتف أندرويد</p>
+        </div>
+        <div class="steps-list">
+          <div class="step-item"><span class="step-num">1</span><span data-i18n="st1">اضغط على زر تحميل Noorix APK الآن.</span></div>
+          <div class="step-item"><span class="step-num">2</span><span data-i18n="st2">انتظر اكتمال تنزيل الملف على جهازك.</span></div>
+          <div class="step-item"><span class="step-num">3</span><span data-i18n="st3">افتح ملف APK من الإشعارات أو مدير الملفات.</span></div>
+          <div class="step-item"><span class="step-num">4</span><span data-i18n="st4">فعّل السماح بتثبيت التطبيقات من هذا المصدر عند الطلب.</span></div>
+          <div class="step-item"><span class="step-num">5</span><span data-i18n="st5">اضغط تثبيت وانتظر بضع ثوانٍ.</span></div>
+          <div class="step-item"><span class="step-num">6</span><span data-i18n="st6">افتح تطبيق Noorix واستمتع بجميع المميزات.</span></div>
+        </div>
+        <div class="security-note">
+          <span aria-hidden="true">🛡️</span>
+          <span data-i18n="securityNotice">حمّل التطبيق من صفحة Vexora Studio الرسمية فقط.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+      <div class="footer-brand">NOORIX</div>
+      <div class="footer-line">رفيقك الإسلامي اليومي.</div>
+      <div class="footer-line">Developed by Vexora Studio.</div>
+      <div class="footer-line">Official APK Download Page.</div>
+    </footer>
+  </div>
+
+  <script>
+    const BASE_PATH = '/Noorix_Download_App/';
+    const i18n = {
+      ar: {
+        siteTitle: "Noorix Official Download",
+        siteSub: "Noorix_Download_App • Vexora Studio",
+        heroBadge: "الصفحة الرسمية لتحميل أندرويد • Vexora Studio",
+        heroDesc: "تطبيق Noorix هو رفيقك الإسلامي اليومي، يساعدك على معرفة مواقيت الصلاة والأذان وقراءة القرآن الكريم ومعرفة اتجاه القبلة والأذكار، مع إمكانية استخدام الموارد المحمّلة بدون إنترنت.",
+        heroBtnDownload: "تحميل التطبيق APK",
+        heroBtnFeatures: "استكشف المميزات",
+        featuresHeading: "مميزات تطبيق Noorix",
+        featuresSub: "كل ما يحتاجه المسلم يومياً في واجهة هادئة وسريعة",
+        f1Title: "مواقيت الصلاة",
+        f1Desc: "حساب دقيق للصلوات الخمس مع التحديد التلقائي للموقع والمدن والحساب الفلكي أوفلاين.",
+        f2Title: "الأذان والتنبيهات",
+        f2Desc: "تنبيهات دقيقة عند دخول الوقت مع أصوات أذان متعددة وإعدادات مخصصة لكل صلاة.",
+        f3Title: "القرآن الكريم",
+        f3Desc: "المصحف الكامل ١١٤ سورة بالرسم العثماني والتفسير الميسر والتلاوات والعلامات المرجعية.",
+        f4Title: "اتجاه القبلة",
+        f4Desc: "بوصلة تفاعلية تشير إلى الكعبة المشرفة بالدرجات والمسافة إلى مكة المكرمة.",
+        f5Title: "أذكار الصباح والمساء",
+        f5Desc: "أذكار موثقة لليوم والليلة وبعد الصلاة مع عداد تفاعلي ومفضلة وتذكيرات.",
+        f6Title: "تعليم الوضوء والصلاة",
+        f6Desc: "دليل تعليمي مصور خطوة بخطوة للوضوء وحركات الصلاة من التكبير للتسليم.",
+        f7Title: "المسبحة الإلكترونية",
+        f7Desc: "عداد تسبيح رقمي بأهداف ٣٣ و٩٩ و١٠٠ مع حفظ الإجمالي اليومي.",
+        f8Title: "العمل بدون إنترنت",
+        f8Desc: "إمكانية تنزيل القرآن والأذان وحزم المحتوى للعمل الكامل في وضع الأوفلاين.",
+        dlTitle: "تحميل Noorix APK الرسمي",
+        dlSourceNote: "يتم جلب بيانات الإصدار والحجم والرابط مباشرة من GitHub Releases",
+        btnCheckRepo: "تحقق",
+        mApp: "التطبيق (Application)",
+        mDev: "المطور (Developer)",
+        mPlat: "المنصة (Platform)",
+        mFormat: "الصيغة (Format)",
+        mVersion: "الإصدار الفعلي",
+        mSize: "حجم ملف APK",
+        mDate: "تاريخ الإصدار",
+        mStatus: "حالة التوفر",
+        btnMainDownload: "تحميل Noorix APK الآن",
+        btnAllReleases: "عرض جميع الإصدارات",
+        screensHeading: "شاشات تطبيق Noorix",
+        screensSub: "نظرة على الأقسام الأساسية داخل التطبيق",
+        s1Title: "الصفحة الرئيسية", s1Sub: "التاريخ الهجري والصلاة القادمة",
+        s2Title: "مواقيت الصلاة", s2Sub: "الجدول اليومي وطريقة الحساب",
+        s3Title: "شاشة الأذان", s3Sub: "تنبيه كامل الشاشة مع التحكم",
+        s4Title: "بوصلة القبلة", s4Sub: "اتجاه الكعبة والمسافة لمكة",
+        s5Title: "القرآن الكريم", s5Sub: "المصحف والتفسير والتلاوة",
+        s6Title: "الأذكار", s6Sub: "الأذكار اليومية والمسبحة",
+        installHeading: "طريقة تثبيت التطبيق على أندرويد",
+        installSub: "خطوات التثبيت المباشر على هواتف أندرويد",
+        st1: "اضغط على زر تحميل Noorix APK الآن.",
+        st2: "انتظر اكتمال تنزيل الملف على جهازك.",
+        st3: "افتح ملف APK من الإشعارات أو مدير الملفات.",
+        st4: "فعّل السماح بتثبيت التطبيقات من هذا المصدر عند الطلب.",
+        st5: "اضغط تثبيت وانتظر بضع ثوانٍ.",
+        st6: "افتح تطبيق Noorix واستمتع بجميع المميزات.",
+        securityNotice: "حمّل التطبيق من صفحة Vexora Studio الرسمية فقط.",
+        unavailableExact: "ملف التطبيق غير متاح للتحميل حالياً.",
+        checking: "جاري التحقق...",
+        available: "متاح للتحميل",
+        unavailableShort: "غير متاح"
+      },
+      en: {
+        siteTitle: "Noorix Official Download",
+        siteSub: "Noorix_Download_App • Vexora Studio",
+        heroBadge: "Official Android APK Release • Vexora Studio",
+        heroDesc: "Noorix is your daily Islamic companion for accurate prayer times, Adhan alerts, Holy Quran reading, Qibla direction, and Adhkar — with offline access to downloaded resources.",
+        heroBtnDownload: "Download APK",
+        heroBtnFeatures: "Explore Features",
+        featuresHeading: "Noorix Application Features",
+        featuresSub: "Everything a Muslim needs daily in a calm, responsive experience",
+        f1Title: "Prayer Times",
+        f1Desc: "Accurate 5 daily prayers with GPS auto-detection, city presets, and offline calculation.",
+        f2Title: "Adhan & Alerts",
+        f2Desc: "Accurate prayer notifications, multiple Adhan voices, and per-prayer toggles.",
+        f3Title: "Holy Quran",
+        f3Desc: "All 114 Surahs in Uthmani script with Tafsir, reciters, bookmarks, and search.",
+        f4Title: "Qibla Direction",
+        f4Desc: "Interactive compass pointing to the Kaaba in degrees with distance to Makkah.",
+        f5Title: "Morning & Evening Adhkar",
+        f5Desc: "Verified daily Adhkar with tap counters, favorites, and reminders.",
+        f6Title: "Wudu & Salah Learning",
+        f6Desc: "Step-by-step illustrated tutorial for Wudu and Salah postures.",
+        f7Title: "Digital Tasbeeh",
+        f7Desc: "Tactile Tasbeeh counter with 33/99/100 goals and lifetime total tracking.",
+        f8Title: "Offline Mode",
+        f8Desc: "Download Quran text, recitations, and Adhan voices for complete offline use.",
+        dlTitle: "Official Noorix APK Download",
+        dlSourceNote: "Real version, size, date, and download URL fetched live from GitHub Releases",
+        btnCheckRepo: "Check",
+        mApp: "Application",
+        mDev: "Developer",
+        mPlat: "Platform",
+        mFormat: "Format",
+        mVersion: "Actual Version",
+        mSize: "APK File Size",
+        mDate: "Release Date",
+        mStatus: "Availability",
+        btnMainDownload: "Download Noorix APK Now",
+        btnAllReleases: "View All Releases",
+        screensHeading: "Noorix App Screens",
+        screensSub: "Core modules included inside the Noorix Android app",
+        s1Title: "Home Screen", s1Sub: "Hijri date & next prayer countdown",
+        s2Title: "Prayer Times", s2Sub: "Daily schedule & calculation methods",
+        s3Title: "Adhan Screen", s3Sub: "Full-screen Adhan alert & volume",
+        s4Title: "Qibla Compass", s4Sub: "Kaaba direction & distance",
+        s5Title: "Holy Quran", s5Sub: "114 Surahs, Tafsir & reciters",
+        s6Title: "Adhkar", s6Sub: "Daily Adhkar & digital Tasbeeh",
+        installHeading: "Android Installation Instructions",
+        installSub: "Direct APK installation steps on Android devices",
+        st1: "Tap Download Noorix APK Now.",
+        st2: "Wait for the APK file download to finish.",
+        st3: "Open the APK file from notifications or your File Manager.",
+        st4: "Allow installing apps from this source if prompted.",
+        st5: "Tap Install and wait a few seconds.",
+        st6: "Launch Noorix and enjoy all features.",
+        securityNotice: "Download the app only from the official Vexora Studio page.",
+        unavailableExact: "ملف التطبيق غير متاح للتحميل حالياً. (The APK file is currently unavailable for download.)",
+        checking: "Checking...",
+        available: "Available",
+        unavailableShort: "Unavailable"
+      }
+    };
+
+    let currentLang = 'ar';
+    let lastReleases = [];
+
+    const metaVersion = document.getElementById('metaVersion');
+    const metaSize = document.getElementById('metaSize');
+    const metaDate = document.getElementById('metaDate');
+    const metaStatus = document.getElementById('metaStatus');
+    const unavailableNotice = document.getElementById('unavailableNotice');
+    const mainDownloadBtn = document.getElementById('mainDownloadBtn');
+    const releasesDrawer = document.getElementById('releasesDrawer');
+    const repoInput = document.getElementById('repoInput');
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('repo') && params.get('repo').includes('/')) {
+      repoInput.value = params.get('repo').trim();
+    }
+
+    // Handle SPA route restoration from 404.html (?route=features|download|screens|install)
+    const redirectedRoute = (params.get('route') || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (redirectedRoute) {
+      if (window.location.pathname.startsWith(BASE_PATH)) {
+        window.history.replaceState(null, '', BASE_PATH + redirectedRoute + window.location.hash);
+      }
+      const routeSectionMap = {
+        features: 'features-section',
+        download: 'download-section',
+        apk: 'download-section',
+        screens: 'screens-section',
+        install: 'install-section'
+      };
+      const targetId = routeSectionMap[redirectedRoute];
+      if (targetId) {
+        requestAnimationFrame(() => {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '—';
+      const mb = bytes / (1024 * 1024);
+      if (mb >= 1) return `${mb.toFixed(1)} MB`;
+      return `${Math.round(bytes / 1024)} KB`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleDateString(currentLang === 'ar' ? 'ar-EG' : 'en-US', {
+          year: 'numeric', month: 'short', day: 'numeric'
+        });
+      } catch {
+        return iso.slice(0, 10);
+      }
+    }
+
+    function applyTranslations() {
+      const dict = i18n[currentLang];
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('langToggle').textContent = currentLang === 'ar' ? 'English' : 'العربية';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      unavailableNotice.textContent = dict.unavailableExact;
+      renderReleases();
+    }
+
+    function renderReleases() {
+      const dict = i18n[currentLang];
+      if (!lastReleases.length) {
+        metaVersion.textContent = '—';
+        metaSize.textContent = '—';
+        metaDate.textContent = '—';
+        metaStatus.textContent = dict.unavailableShort;
+        metaStatus.className = 'meta-value status-unavailable';
+        unavailableNotice.style.display = 'block';
+        unavailableNotice.textContent = dict.unavailableExact;
+        mainDownloadBtn.setAttribute('aria-disabled', 'true');
+        mainDownloadBtn.href = '#';
+        releasesDrawer.innerHTML = `<p style="color:#475569;font-weight:700">${dict.unavailableExact}</p>`;
+        return;
+      }
+
+      const latest = lastReleases[0];
+      metaVersion.textContent = latest.tagName;
+      metaSize.textContent = formatBytes(latest.asset.size);
+      metaDate.textContent = formatDate(latest.publishedAt);
+      metaStatus.textContent = `${dict.available} (${latest.asset.name})`;
+      metaStatus.className = 'meta-value status-available';
+      unavailableNotice.style.display = 'none';
+      mainDownloadBtn.setAttribute('aria-disabled', 'false');
+      mainDownloadBtn.href = latest.asset.browser_download_url;
+
+      releasesDrawer.innerHTML = lastReleases.map(r => `
+        <div class="release-row">
+          <div>
+            <strong>${r.tagName}</strong> • <span>${r.asset.name}</span>
+            <div class="brand-sub">${formatBytes(r.asset.size)} • ${formatDate(r.publishedAt)}</div>
+          </div>
+          <a class="repo-btn" style="text-decoration:none" href="${r.asset.browser_download_url}">APK ↓</a>
+        </div>
+      `).join('');
+    }
+
+    async function fetchGitHubReleases(repoSlug) {
+      const dict = i18n[currentLang];
+      metaStatus.textContent = dict.checking;
+      metaStatus.className = 'meta-value';
+      unavailableNotice.style.display = 'none';
+      lastReleases = [];
+
+      const cleaned = repoSlug.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/^\/+|\/+$/g, '');
+      if (!cleaned.includes('/')) {
+        renderReleases();
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://api.github.com/repos/${cleaned}/releases?per_page=15`, {
+          headers: { 'Accept': 'application/vnd.github+json' }
+        });
+        if (!res.ok) throw new Error('Release fetch failed');
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('Unexpected response');
+
+        lastReleases = data
+          .filter(rel => !rel.draft && Array.isArray(rel.assets))
+          .map(rel => {
+            const apk = rel.assets.find(a =>
+              typeof a.name === 'string' &&
+              a.name.toLowerCase().endsWith('.apk') &&
+              typeof a.browser_download_url === 'string' &&
+              a.browser_download_url.startsWith('https://')
+            );
+            if (!apk || !rel.tag_name) return null;
+            return {
+              tagName: rel.tag_name,
+              publishedAt: rel.published_at || '',
+              asset: apk
+            };
+          })
+          .filter(Boolean);
+      } catch {
+        lastReleases = [];
+      }
+      renderReleases();
+    }
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      currentLang = currentLang === 'ar' ? 'en' : 'ar';
+      applyTranslations();
+    });
+
+    document.getElementById('toggleReleasesBtn').addEventListener('click', () => {
+      releasesDrawer.classList.toggle('open');
+    });
+
+    document.getElementById('repoForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      fetchGitHubReleases(repoInput.value);
+    });
+
+    applyTranslations();
+    fetchGitHubReleases(repoInput.value);
+  </script>
+</body>
+</html>

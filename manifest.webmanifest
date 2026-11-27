@@ -1,0 +1,17 @@
+{
+  "name": "Noorix Official Download",
+  "short_name": "Noorix",
+  "description": "الصفحة الرسمية لتحميل تطبيق Noorix (Noorix_Download_App) من تطوير Vexora Studio.",
+  "start_url": "/Noorix_Download_App/",
+  "scope": "/Noorix_Download_App/",
+  "display": "standalone",
+  "background_color": "#F0F9FF",
+  "theme_color": "#0EA5E9",
+  "icons": [
+    {
+      "src": "./assets/noorix-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

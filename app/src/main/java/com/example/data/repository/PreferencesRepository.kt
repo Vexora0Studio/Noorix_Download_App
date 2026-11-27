@@ -99,7 +99,7 @@ class PreferencesRepository(private val context: Context) {
             tasbeehTarget = prefs[Keys.TASBEEH_TARGET] ?: 33,
             selectedTasbeehIndex = prefs[Keys.TASBEEH_INDEX] ?: 0,
             lastSyncedEpochMillis = prefs[Keys.LAST_SYNC_EPOCH] ?: 0L,
-            githubReleaseRepo = prefs[Keys.GITHUB_RELEASE_REPO] ?: "vexora-studio/noorix"
+            githubReleaseRepo = prefs[Keys.GITHUB_RELEASE_REPO] ?: "vexora0studio/Noorix_Download_App"
         )
     }
 

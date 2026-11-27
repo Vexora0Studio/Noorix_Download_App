@@ -246,7 +246,7 @@ data class UserPreferences(
     val tasbeehTarget: Int = 33,
     val selectedTasbeehIndex: Int = 0,
     val lastSyncedEpochMillis: Long = 0L,
-    val githubReleaseRepo: String = "vexora-studio/noorix"
+    val githubReleaseRepo: String = "vexora0studio/Noorix_Download_App"
 )
 
 enum class DownloadTaskStatus {

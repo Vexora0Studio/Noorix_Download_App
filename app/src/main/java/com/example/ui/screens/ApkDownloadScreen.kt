@@ -183,7 +183,7 @@ fun ApkDownloadScreen(
                     OutlinedTextField(
                         value = repoInput,
                         onValueChange = { repoInput = it },
-                        label = { Text(if (isAr) "المستودع (مثال: vexora-studio/noorix)" else "Repository (owner/repo)") },
+                        label = { Text(if (isAr) "المستودع (مثال: vexora0studio/Noorix_Download_App)" else "Repository (owner/repo)") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
