@@ -40,6 +40,7 @@ import com.example.notifications.BackgroundAdhanController
 import com.example.notifications.PrayerNotificationScheduler
 import com.example.sensors.CompassSensorManager
 import com.example.sensors.CompassState
+import com.example.updater.AppUpdaterController
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +121,11 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         repository = repository,
         notificationScheduler = notificationScheduler
     )
+    val updater = AppUpdaterController(
+        context = application,
+        scope = viewModelScope,
+        okHttpClient = repository.httpClient
+    )
 
     val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
     val downloadTaskState: StateFlow<DownloadTaskState> = repository.downloadManager.taskState
@@ -183,6 +189,9 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private var wasOfflinePreviously: Boolean = !networkMonitor.isOnline.value
 
     init {
+        updater.onSecurityAlert = { category, summaryAr, summaryEn, severity ->
+            v2.recordSecurityAlert(category, summaryAr, summaryEn, severity)
+        }
         viewModelScope.launch {
             val initialPrefs = prefsRepo.preferencesFlow.first()
             lastAutoTriggeredPrayerKey = initialPrefs.lastTriggeredPrayerKey.takeIf { it.isNotBlank() }
@@ -197,6 +206,11 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 asrSchoolId = initialPrefs.asrSchoolId
             )
             loadAllSurahs()
+            v2.ensureDailyNotifications()
+            notificationScheduler.scheduleWorshipEncouragementReminders(
+                enabled = v2.encouragingRemindersEnabled.value,
+                language = initialPrefs.language
+            )
         }
         observeNetworkChanges()
         startCountdownTicker()
@@ -260,6 +274,10 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 enabled = tasksSnapshot.reminderEnabled,
                 hour = tasksSnapshot.reminderHour,
                 minute = tasksSnapshot.reminderMinute,
+                language = language
+            )
+            notificationScheduler.scheduleWorshipEncouragementReminders(
+                enabled = v2.encouragingRemindersEnabled.value,
                 language = language
             )
         }
@@ -724,7 +742,10 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _surahListState.value = SurahListUiState.Loading
             repository.fetchAllSurahs(isOnline = isOnline.value).fold(
-                onSuccess = { _surahListState.value = SurahListUiState.Success(it) },
+                onSuccess = { surahs ->
+                    _surahListState.value = SurahListUiState.Success(surahs)
+                    v2.updateSurahAyahCounts(surahs)
+                },
                 onFailure = {
                     val isAr = preferences.value.language == AppLanguage.ARABIC
                     _surahListState.value = SurahListUiState.Error(
@@ -748,6 +769,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 onSuccess = { detail ->
                     _surahDetailState.value = SurahDetailUiState.Success(detail)
                     prefsRepo.setLastReadingPosition(clamped, 1)
+                    v2.recordSurahOpened(clamped)
                 },
                 onFailure = {
                     val isAr = preferences.value.language == AppLanguage.ARABIC
@@ -761,6 +783,10 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 }
             )
         }
+    }
+
+    fun toggleSurahCompleted(surahNumber: Int) {
+        v2.toggleSurahCompleted(surahNumber)
     }
 
     fun closeSurahReader() {
@@ -800,10 +826,13 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                     val nextIndex = ayahIndex + 1
                     if (nextIndex < detail.ayahs.size) {
                         playAyah(detail, nextIndex)
-                    } else if (detail.summary.number < 114) {
-                        openAndAutoPlaySurah(detail.summary.number + 1)
                     } else {
-                        _activeAyahIndex.value = -1
+                        v2.toggleSurahCompleted(detail.summary.number, forceComplete = true)
+                        if (detail.summary.number < 114) {
+                            openAndAutoPlaySurah(detail.summary.number + 1)
+                        } else {
+                            _activeAyahIndex.value = -1
+                        }
                     }
                 }
             }

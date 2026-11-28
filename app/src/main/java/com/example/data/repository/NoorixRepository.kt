@@ -51,6 +51,9 @@ class NoorixRepository(private val context: Context) {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    internal val httpClient: OkHttpClient
+        get() = okHttpClient
+
     private val alAdhanApi: AlAdhanApiService = Retrofit.Builder()
         .baseUrl("https://api.aladhan.com/v1/")
         .client(okHttpClient)

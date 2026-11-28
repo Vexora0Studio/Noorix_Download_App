@@ -73,6 +73,7 @@ import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
 import com.example.data.model.VerseSearchMatch
 import com.example.data.repository.IslamicContentProvider
+import com.example.data.repository.QuranReadingTrackerState
 import com.example.ui.components.GlassCard
 import com.example.ui.components.VexoraFooter
 import com.example.ui.theme.AmiriFontFamily
@@ -105,12 +106,21 @@ fun QuranScreen(
     onSpeakText: (String, String, String) -> Unit,
     onOpenDownloadCenter: () -> Unit,
     onDownloadSurahAudio: (Int) -> Unit,
-    onDownloadSurahText: (Int) -> Unit
+    onDownloadSurahText: (Int) -> Unit,
+    initialAudioMode: Boolean = false,
+    quranTracker: QuranReadingTrackerState = QuranReadingTrackerState(),
+    surahAyahCounts: Map<Int, Int> = emptyMap(),
+    onToggleSurahCompleted: (Int) -> Unit = {},
+    onBack: (() -> Unit)? = null
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
 
-    BackHandler(enabled = surahDetailState !is SurahDetailUiState.Idle) {
-        onCloseReader()
+    BackHandler(enabled = surahDetailState !is SurahDetailUiState.Idle || onBack != null) {
+        if (surahDetailState !is SurahDetailUiState.Idle) {
+            onCloseReader()
+        } else {
+            onBack?.invoke()
+        }
     }
 
     if (surahDetailState !is SurahDetailUiState.Idle) {
@@ -121,6 +131,8 @@ fun QuranScreen(
             surahDetailState = surahDetailState,
             activeAyahIndex = activeAyahIndex,
             audioState = audioState,
+            isSurahRead = (surahDetailState as? SurahDetailUiState.Success)?.detail?.summary?.number in quranTracker.readSurahNumbers,
+            onToggleSurahCompleted = onToggleSurahCompleted,
             onBack = onCloseReader,
             onPlayAyah = onPlayAyah,
             onTogglePlayPause = onTogglePlayPause,
@@ -139,6 +151,7 @@ fun QuranScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var showBookmarksOnly by remember { mutableStateOf(false) }
+    var showAudioDownloadedOnly by remember(initialAudioMode) { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -148,11 +161,32 @@ fun QuranScreen(
         // Header + Continue Reading
         item {
             GlassCard {
-                Text(
-                    text = if (isAr) "القرآن الكريم" else "The Holy Quran",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onBack != null) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (isAr) "رجوع" else "Back",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (initialAudioMode) {
+                            if (isAr) "تلاوات القرآن الصوتية" else "Quran Audio Recitations"
+                        } else {
+                            if (isAr) "القرآن الكريم" else "The Holy Quran"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -177,6 +211,19 @@ fun QuranScreen(
                         Text(if (isAr) "متابعة" else "Resume")
                     }
                 }
+                val khatmahPct = quranTracker.completionPercent(surahAyahCounts)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (isAr) {
+                        "تقدم الختمة: $khatmahPct% • ${quranTracker.readSurahNumbers.size}/114 سورة • الختمات: ${quranTracker.khatmahCount}"
+                    } else {
+                        "Khatmah Progress: $khatmahPct% • ${quranTracker.readSurahNumbers.size}/114 Surahs • Completed: ${quranTracker.khatmahCount}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF059669),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("quran_khatmah_summary_text")
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
@@ -208,29 +255,72 @@ fun QuranScreen(
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = !showBookmarksOnly,
-                        onClick = { showBookmarksOnly = false },
-                        label = { Text(if (isAr) "جميع السور (١١٤)" else "All Surahs (114)") }
+                    item {
+                        FilterChip(
+                            selected = !showBookmarksOnly && !showAudioDownloadedOnly,
+                            onClick = {
+                                showBookmarksOnly = false
+                                showAudioDownloadedOnly = false
+                            },
+                            label = { Text(if (isAr) "جميع السور (١١٤)" else "All Surahs (114)") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = showAudioDownloadedOnly && !showBookmarksOnly,
+                            onClick = {
+                                showBookmarksOnly = false
+                                showAudioDownloadedOnly = !showAudioDownloadedOnly
+                            },
+                            label = {
+                                Text(
+                                    if (isAr) {
+                                        "الصوت المحمّل (${storageSummary.quranAudioSurahsDownloaded})"
+                                    } else {
+                                        "Audio Saved (${storageSummary.quranAudioSurahsDownloaded})"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = showBookmarksOnly,
+                            onClick = { showBookmarksOnly = !showBookmarksOnly },
+                            label = {
+                                Text(
+                                    if (isAr) {
+                                        "العلامات (${preferences.bookmarks.size})"
+                                    } else {
+                                        "Bookmarks (${preferences.bookmarks.size})"
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+                if (initialAudioMode) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (isAr) "اختر القارئ:" else "Select Reciter:",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    FilterChip(
-                        selected = showBookmarksOnly,
-                        onClick = { showBookmarksOnly = true },
-                        label = {
-                            Text(
-                                if (isAr) {
-                                    "العلامات (${preferences.bookmarks.size})"
-                                } else {
-                                    "Bookmarks (${preferences.bookmarks.size})"
-                                }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(IslamicContentProvider.quranReciters, key = { it.editionId }) { reciter ->
+                            FilterChip(
+                                selected = preferences.selectedReciterId == reciter.editionId,
+                                onClick = { onSelectReciter(reciter.editionId) },
+                                label = { Text(if (isAr) reciter.nameAr else reciter.nameEn) }
                             )
                         }
-                    )
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedButton(
@@ -370,10 +460,17 @@ fun QuranScreen(
 
                 is SurahListUiState.Success -> {
                     val q = searchQuery.trim().lowercase()
-                    val filtered = if (q.isEmpty()) {
-                        surahListState.surahs
-                    } else {
+                    val baseList = if (showAudioDownloadedOnly) {
                         surahListState.surahs.filter {
+                            it.number in storageSummary.downloadedAudioSurahNumbers
+                        }
+                    } else {
+                        surahListState.surahs
+                    }
+                    val filtered = if (q.isEmpty()) {
+                        baseList
+                    } else {
+                        baseList.filter {
                             it.englishName.lowercase().contains(q) ||
                                 it.englishTranslation.lowercase().contains(q) ||
                                 it.arabicName.contains(q) ||
@@ -427,6 +524,14 @@ fun QuranScreen(
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold
                                             )
+                                            if (surah.number in quranTracker.readSurahNumbers) {
+                                                Icon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = "Surah Completed",
+                                                    tint = Color(0xFF10B981),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                             if (isTextOffline || isAudioOffline) {
                                                 Icon(
                                                     imageVector = Icons.Default.CloudDone,
@@ -477,6 +582,8 @@ private fun SurahReaderView(
     surahDetailState: SurahDetailUiState,
     activeAyahIndex: Int,
     audioState: AudioPlaybackState,
+    isSurahRead: Boolean = false,
+    onToggleSurahCompleted: (Int) -> Unit = {},
     onBack: () -> Unit,
     onPlayAyah: (SurahDetail, Int) -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -683,6 +790,27 @@ private fun SurahReaderView(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = { onToggleSurahCompleted(detail.summary.number) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("quran_mark_surah_read_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (isSurahRead) Color(0xFF059669) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    if (isSurahRead) {
+                                        if (isAr) "تمت قراءتها ✓" else "Read ✓"
+                                    } else {
+                                        if (isAr) "تحديد كمقروءة" else "Mark Read"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                             IconButton(onClick = { onToggleRepeat(!audioState.isRepeatEnabled) }) {
                                 Icon(
                                     imageVector = Icons.Default.Repeat,

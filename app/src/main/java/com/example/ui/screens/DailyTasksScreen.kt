@@ -27,8 +27,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -72,6 +75,8 @@ fun DailyTasksScreen(
     onDeleteCustomTask: (String) -> Unit,
     onSetGoal: (Int) -> Unit,
     onToggleReminder: (Boolean) -> Unit,
+    onIncrementTasbeeh: () -> Unit = {},
+    onOpenDailyChallenge: () -> Unit = {},
     onClearError: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -315,6 +320,70 @@ fun DailyTasksScreen(
                         onCheckedChange = onToggleReminder,
                         modifier = Modifier.testTag("daily_tasks_reminder_switch")
                     )
+                }
+            }
+        }
+
+        // Quick Inline Dhikr Counter & Daily Challenge Bar
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlassCard(
+                    onClick = onIncrementTasbeeh,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("daily_tasks_dhikr_counter")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.TouchApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "عدّاد الذكر السريع" else "Quick Dhikr",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${preferences.tasbeehCount} / ${if (preferences.tasbeehTarget == 0) "∞" else preferences.tasbeehTarget}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                GlassCard(
+                    onClick = onOpenDailyChallenge,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("daily_tasks_challenge_card")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Extension,
+                            contentDescription = null,
+                            tint = Color(0xFFD97706)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "تحدي القرآن اليومي" else "Daily Challenge",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "اختبر معلوماتك الآن" else "Play today's quiz",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }

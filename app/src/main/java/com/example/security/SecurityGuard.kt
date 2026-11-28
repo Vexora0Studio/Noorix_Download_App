@@ -64,6 +64,21 @@ object SecurityGuard {
         return SanitizationResult(cleanText = stripped, isRejected = false)
     }
 
+    fun classifySuspiciousInputReason(raw: String): Pair<String, String>? {
+        val trimmed = raw.replace(controlCharsRegex, "").trim()
+        return when {
+            scriptPayloadRegex.containsMatchIn(trimmed) -> Pair(
+                "محاولة إدخال نص برمجي (XSS / Script)",
+                "Suspicious script / XSS pattern blocked"
+            )
+            sqlPayloadRegex.containsMatchIn(trimmed) -> Pair(
+                "محاولة إدخال استعلام غير مصرح به (SQL Pattern)",
+                "Suspicious SQL injection pattern blocked"
+            )
+            else -> null
+        }
+    }
+
     fun sanitizeRepoSlug(raw: String): String? {
         val cleaned = raw.trim()
             .removePrefix("https://github.com/")

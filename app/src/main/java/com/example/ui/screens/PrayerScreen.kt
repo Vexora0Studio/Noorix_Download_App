@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Info
@@ -91,15 +94,27 @@ fun PrayerScreen(
     onUnlockAndPreloadAdhan: () -> Unit,
     onTestAdhan: () -> Unit,
     onOpenDownloadCenter: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    initialFocusAdhan: Boolean = false,
+    onBack: (() -> Unit)? = null
 ) {
+    if (onBack != null) {
+        BackHandler(onBack = onBack)
+    }
     val isAr = preferences.language == AppLanguage.ARABIC
+    val listState = rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(initialFocusAdhan) {
+        if (initialFocusAdhan) {
+            listState.animateScrollToItem(2)
+        }
+    }
     var showCityPicker by remember { mutableStateOf(false) }
     var showMethodPicker by remember { mutableStateOf(false) }
     var manualCityInput by remember { mutableStateOf("") }
     var manualCountryInput by remember { mutableStateOf("") }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -107,11 +122,32 @@ fun PrayerScreen(
         // 1. Location & Calculation Header
         item {
             GlassCard {
-                Text(
-                    text = if (isAr) "مواقيت الصلاة والأذان" else "Prayer Times & Adhan",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onBack != null) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (isAr) "رجوع" else "Back",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (initialFocusAdhan) {
+                            if (isAr) "إعدادات الأذان والصوت" else "Adhan Voices & Alerts"
+                        } else {
+                            if (isAr) "مواقيت الصلاة والأذان" else "Prayer Times & Adhan"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = preferences.customLocationLabel,

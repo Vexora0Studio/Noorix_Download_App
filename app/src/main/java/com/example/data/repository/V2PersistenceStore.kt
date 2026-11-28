@@ -13,7 +13,8 @@ data class AiChatMessage(
     val role: AiRole,
     val text: String,
     val timestampMillis: Long,
-    val hasVerifiedSourceNote: Boolean = false
+    val hasVerifiedSourceNote: Boolean = false,
+    val hasImageAttachment: Boolean = false
 )
 
 enum class AiRole {
@@ -200,7 +201,9 @@ data class QuranGamesProgressState(
     val roundsCompleted: Int = 0,
     val dailyChallengeDateKey: String = "",
     val dailyChallengeCompleted: Boolean = false,
-    val bestScoresByGame: Map<String, Int> = emptyMap()
+    val bestScoresByGame: Map<String, Int> = emptyMap(),
+    val xpLevel: Int = 1,
+    val unlockedBadges: Set<String> = emptySet()
 )
 
 data class PrivacySettingsState(
@@ -316,7 +319,8 @@ class V2PersistenceStore(private val context: Context) {
                     role = role,
                     text = obj.optString("text", ""),
                     timestampMillis = obj.optLong("timestampMillis", 0L),
-                    hasVerifiedSourceNote = obj.optBoolean("hasVerifiedSourceNote", false)
+                    hasVerifiedSourceNote = obj.optBoolean("hasVerifiedSourceNote", false),
+                    hasImageAttachment = obj.optBoolean("hasImageAttachment", false)
                 )
             }
         } catch (_: Exception) {
@@ -335,6 +339,7 @@ class V2PersistenceStore(private val context: Context) {
                         put("text", msg.text)
                         put("timestampMillis", msg.timestampMillis)
                         put("hasVerifiedSourceNote", msg.hasVerifiedSourceNote)
+                        put("hasImageAttachment", msg.hasImageAttachment)
                     }
                 )
             }
@@ -500,12 +505,18 @@ class V2PersistenceStore(private val context: Context) {
             val bestObj = root.optJSONObject("bestScoresByGame") ?: JSONObject()
             val bestMap = mutableMapOf<String, Int>()
             bestObj.keys().forEach { k -> bestMap[k] = bestObj.optInt(k, 0) }
+            val badgesArr = root.optJSONArray("unlockedBadges") ?: JSONArray()
+            val badgesSet = (0 until badgesArr.length()).mapNotNull { i ->
+                badgesArr.optString(i).takeIf { it.isNotBlank() }
+            }.toSet()
             QuranGamesProgressState(
                 totalPoints = root.optInt("totalPoints", 0),
                 roundsCompleted = root.optInt("roundsCompleted", 0),
                 dailyChallengeDateKey = root.optString("dailyChallengeDateKey", ""),
                 dailyChallengeCompleted = root.optBoolean("dailyChallengeCompleted", false),
-                bestScoresByGame = bestMap
+                bestScoresByGame = bestMap,
+                xpLevel = root.optInt("xpLevel", 1).coerceIn(1, 5),
+                unlockedBadges = badgesSet
             )
         } catch (_: Exception) {
             QuranGamesProgressState()
@@ -516,12 +527,15 @@ class V2PersistenceStore(private val context: Context) {
         try {
             val bestObj = JSONObject()
             state.bestScoresByGame.forEach { (k, v) -> bestObj.put(k, v) }
+            val badgesArr = JSONArray().apply { state.unlockedBadges.forEach { put(it) } }
             val root = JSONObject().apply {
                 put("totalPoints", state.totalPoints)
                 put("roundsCompleted", state.roundsCompleted)
                 put("dailyChallengeDateKey", state.dailyChallengeDateKey)
                 put("dailyChallengeCompleted", state.dailyChallengeCompleted)
                 put("bestScoresByGame", bestObj)
+                put("xpLevel", state.xpLevel)
+                put("unlockedBadges", badgesArr)
             }
             gamesFile.writeText(root.toString())
         } catch (_: Exception) {

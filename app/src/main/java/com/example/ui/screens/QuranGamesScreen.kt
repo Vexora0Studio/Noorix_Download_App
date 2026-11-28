@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stars
@@ -60,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.data.model.UserPreferences
+import com.example.data.repository.NoorixAchievementsCalculator
 import com.example.data.repository.QuranGamesProgressState
+import com.example.data.repository.QuranReadingTrackerState
 import com.example.data.repository.formatDateKey
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.AmiriFontFamily
@@ -133,15 +136,15 @@ fun QuranGamesScreen(
                         }
                         Column {
                             Text(
-                                text = if (isAr) "ألعاب القرآن الكريم التعليمية" else "Quran 2D Educational Games",
+                                text = if (isAr) "ألعاب وتحديات نوريكس التعليمية" else "Noorix Educational Games",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (isAr) {
-                                    "تعمل بدون إنترنت بنصوص قرآنية موثقة • ${progress.totalPoints} نقطة"
+                                    "أوفلاين • المستوى ${progress.xpLevel} • ${progress.totalPoints} نقطة • حفظ تلقائي"
                                 } else {
-                                    "100% offline verified verses • ${progress.totalPoints} pts"
+                                    "Offline • XP Lv.${progress.xpLevel} • ${progress.totalPoints} pts • Auto-saved"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
@@ -152,17 +155,76 @@ fun QuranGamesScreen(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf(
-                        1 to (if (isAr) "مستوى سهل" else "Easy"),
-                        2 to (if (isAr) "متوسط" else "Medium"),
-                        3 to (if (isAr) "متقدم" else "Hard")
+                        1 to (if (isAr) "١. مبتدئ" else "1. Beginner"),
+                        2 to (if (isAr) "٢. متوسط" else "2. Intermediate"),
+                        3 to (if (isAr) "٣. متقدم" else "3. Advanced"),
+                        4 to (if (isAr) "٤. حافظ" else "4. Hafiz"),
+                        5 to (if (isAr) "٥. متقن" else "5. Master")
                     ).forEach { (lvl, label) ->
                         FilterChip(
                             selected = selectedDifficulty == lvl,
                             onClick = { selectedDifficulty = lvl },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("game_difficulty_$lvl")
                         )
+                    }
+                }
+            }
+        }
+
+        // XP Badges Card
+        item {
+            val badges = NoorixAchievementsCalculator.buildBadges(
+                gamesProgress = progress,
+                quranTracker = QuranReadingTrackerState(),
+                dailyStreakDays = 0,
+                surahAyahCounts = emptyMap(),
+                memoCompletedCount = 0
+            )
+            GlassCard(modifier = Modifier.testTag("games_badges_card")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFD97706))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isAr) {
+                                "الشارات والمكافآت (${progress.unlockedBadges.size}/${badges.size})"
+                            } else {
+                                "Badges & Rewards (${progress.unlockedBadges.size}/${badges.size})"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    badges.forEach { badge ->
+                        val earned = badge.unlocked || badge.id in progress.unlockedBadges
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (earned) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Text(
+                                text = if (isAr) badge.titleAr else badge.titleEn,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (earned) Color(0xFF047857) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (earned) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -149,6 +149,29 @@ class PrayerNotificationScheduler(private val context: Context) {
         )
     }
 
+    fun scheduleWorshipEncouragementReminders(enabled: Boolean, language: AppLanguage) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        PrayerNotificationReceiver.ensureChannel(manager)
+        val requestCode = 3004
+        if (!enabled) {
+            cancelAlarm(requestCode)
+            return
+        }
+        val isAr = language == AppLanguage.ARABIC
+        val prompts = com.example.data.repository.IslamicContentProvider.encouragingWorshipPrompts
+        val dayIndex = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val picked = prompts[dayIndex % prompts.size]
+        val title = if (isAr) picked.first.first else picked.first.second
+        val body = if (isAr) picked.second.first else picked.second.second
+        scheduleDailyHour(
+            requestCode = requestCode,
+            hour = 13,
+            minute = 30,
+            title = "$title • Noorix",
+            body = body
+        )
+    }
+
     private fun scheduleDailyHour(
         requestCode: Int,
         hour: Int,

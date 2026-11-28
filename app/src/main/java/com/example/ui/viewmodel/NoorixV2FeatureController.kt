@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
 import com.example.ai.NoorixAiAssistant
 import com.example.audio.PrivateRecordingUiState
 import com.example.audio.RecitationComparisonResult
@@ -11,16 +12,26 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.SurahDetail
 import com.example.data.model.SurahSummary
 import com.example.data.repository.AiChatMessage
+import com.example.data.repository.AiChatSession
+import com.example.data.repository.AiResponseMode
 import com.example.data.repository.AiRole
 import com.example.data.repository.DailyTaskCategory
 import com.example.data.repository.DailyTaskItem
 import com.example.data.repository.DailyTasksSnapshot
+import com.example.data.repository.InAppNotificationItem
+import com.example.data.repository.InAppNotificationType
+import com.example.data.repository.IslamicContentProvider
 import com.example.data.repository.MemorizationProgressState
 import com.example.data.repository.MemorizationSessionRecord
+import com.example.data.repository.NoorixAchievementsCalculator
 import com.example.data.repository.NoorixRepository
 import com.example.data.repository.PrivacySettingsState
 import com.example.data.repository.QuranGamesProgressState
+import com.example.data.repository.QuranReadingTrackerState
+import com.example.data.repository.SecurityAlertEntry
+import com.example.data.repository.SecurityAlertSeverity
 import com.example.data.repository.V2PersistenceStore
+import com.example.data.repository.V3PersistenceStore
 import com.example.data.repository.VerifiedQuizQuestion
 import com.example.data.repository.VerifiedQuranBundle
 import com.example.data.repository.formatDateKey
@@ -29,10 +40,14 @@ import com.example.security.SecurityGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import java.util.UUID
 import kotlin.random.Random
 
@@ -105,8 +120,15 @@ enum class QuranGameType(
         id = "quran_knowledge",
         titleAr = "معرفة القرآن",
         titleEn = "Quran Knowledge Quiz",
-        descAr = "معلومات قرآنية موثقة عبر مستويات متعددة",
-        descEn = "Verified Quran facts across multiple difficulty levels"
+        descAr = "معلومات قرآنية موثقة عبر ٥ مستويات متدرجة",
+        descEn = "Verified Quran facts across 5 progressive difficulty levels"
+    ),
+    ISLAMIC_CHALLENGE(
+        id = "islamic_challenge",
+        titleAr = "تحديات إسلامية",
+        titleEn = "Islamic Challenge",
+        descAr = "أسئلة شرعية وثقافية إسلامية في أركان الإسلام والوضوء والصلاة والسنن",
+        descEn = "Islamic knowledge across pillars of faith, Wudu, Salah, and Sunnah"
     )
 }
 
@@ -140,10 +162,20 @@ class NoorixV2FeatureController(
     private val notificationScheduler: PrayerNotificationScheduler
 ) {
     private val store = V2PersistenceStore(application)
+    private val v3Store = V3PersistenceStore(application)
     private val aiAssistant = NoorixAiAssistant()
     val recorderAndMatcher = RecitationRecorderAndMatcher()
 
-    // ---------------- Noorix AI ----------------
+    // ---------------- Noorix AI (v3.1 Multi-Session + Modes + Vision) ----------------
+    private val _aiSessions = MutableStateFlow<List<AiChatSession>>(emptyList())
+    val aiSessions: StateFlow<List<AiChatSession>> = _aiSessions.asStateFlow()
+
+    private val _activeAiSessionId = MutableStateFlow(UUID.randomUUID().toString())
+    val activeAiSessionId: StateFlow<String> = _activeAiSessionId.asStateFlow()
+
+    private val _aiResponseMode = MutableStateFlow(AiResponseMode.AUTO)
+    val aiResponseMode: StateFlow<AiResponseMode> = _aiResponseMode.asStateFlow()
+
     private val _aiMessages = MutableStateFlow<List<AiChatMessage>>(emptyList())
     val aiMessages: StateFlow<List<AiChatMessage>> = _aiMessages.asStateFlow()
 
@@ -166,6 +198,15 @@ class NoorixV2FeatureController(
     private val _dailyTaskError = MutableStateFlow<String?>(null)
     val dailyTaskError: StateFlow<String?> = _dailyTaskError.asStateFlow()
 
+    // ---------------- Quran Reading Tracker (v3.1) ----------------
+    private val _quranTracker = MutableStateFlow(QuranReadingTrackerState())
+    val quranTracker: StateFlow<QuranReadingTrackerState> = _quranTracker.asStateFlow()
+
+    private val _surahAyahCounts = MutableStateFlow(
+        VerifiedQuranBundle.bundledSurahs.associate { it.summary.number to it.ayahs.size }
+    )
+    val surahAyahCounts: StateFlow<Map<Int, Int>> = _surahAyahCounts.asStateFlow()
+
     // ---------------- Quran Memorization ----------------
     private val _memoUi = MutableStateFlow(MemorizationSessionUiState())
     val memoUi: StateFlow<MemorizationSessionUiState> = _memoUi.asStateFlow()
@@ -175,12 +216,26 @@ class NoorixV2FeatureController(
 
     val recordingState: StateFlow<PrivateRecordingUiState> = recorderAndMatcher.recordingState
 
-    // ---------------- Quran 2D Games ----------------
+    // ---------------- Quran & Islamic Games (v3.1 5-Level + Badges) ----------------
     private val _gamesProgress = MutableStateFlow(QuranGamesProgressState())
     val gamesProgress: StateFlow<QuranGamesProgressState> = _gamesProgress.asStateFlow()
 
     private val _activeGameRound = MutableStateFlow<ActiveGameRound?>(null)
     val activeGameRound: StateFlow<ActiveGameRound?> = _activeGameRound.asStateFlow()
+
+    // ---------------- Notifications & Security Alerts (v3.1) ----------------
+    private val _notifications = MutableStateFlow<List<InAppNotificationItem>>(emptyList())
+    val notifications: StateFlow<List<InAppNotificationItem>> = _notifications.asStateFlow()
+
+    val unreadNotificationsCount: StateFlow<Int> = _notifications
+        .map { list -> list.count { !it.isRead } }
+        .stateIn(scope, SharingStarted.Eagerly, 0)
+
+    private val _securityAlerts = MutableStateFlow<List<SecurityAlertEntry>>(emptyList())
+    val securityAlerts: StateFlow<List<SecurityAlertEntry>> = _securityAlerts.asStateFlow()
+
+    private val _encouragingRemindersEnabled = MutableStateFlow(true)
+    val encouragingRemindersEnabled: StateFlow<Boolean> = _encouragingRemindersEnabled.asStateFlow()
 
     // ---------------- Security & Privacy ----------------
     private val _privacySettings = MutableStateFlow(PrivacySettingsState())
@@ -194,12 +249,37 @@ class NoorixV2FeatureController(
     init {
         val loadedPrivacy = store.loadPrivacySettings()
         _privacySettings.value = loadedPrivacy
+        _aiResponseMode.value = v3Store.loadAiResponseMode()
+
         if (loadedPrivacy.saveAiChatHistory) {
-            _aiMessages.value = store.loadAiChatHistory()
+            val savedSessions = v3Store.loadAiSessions()
+            if (savedSessions.isNotEmpty()) {
+                _aiSessions.value = savedSessions
+                _activeAiSessionId.value = savedSessions.first().id
+                _aiMessages.value = savedSessions.first().messages
+            } else {
+                val legacy = store.loadAiChatHistory()
+                if (legacy.isNotEmpty()) {
+                    _aiMessages.value = legacy
+                    val initialSession = AiChatSession(
+                        id = _activeAiSessionId.value,
+                        title = legacy.firstOrNull { it.role == AiRole.USER }?.text?.take(38) ?: "Noorix AI",
+                        messages = legacy,
+                        updatedAtMillis = legacy.lastOrNull()?.timestampMillis ?: System.currentTimeMillis()
+                    )
+                    _aiSessions.value = listOf(initialSession)
+                    v3Store.saveAiSessions(_aiSessions.value)
+                }
+            }
         }
+
         _dailyTasks.value = store.loadDailyTasks()
+        _quranTracker.value = v3Store.loadQuranTracker()
         _memoProgress.value = store.loadMemorizationProgress()
         _gamesProgress.value = store.loadGamesProgress()
+        _notifications.value = v3Store.loadNotifications()
+        _securityAlerts.value = v3Store.loadSecurityAlerts()
+        _encouragingRemindersEnabled.value = v3Store.loadEncouragingRemindersEnabled()
         refreshPrivateRecordingsCount()
         initializeMemorizationTokens(VerifiedQuranBundle.bundledSurahs.first(), 1, 7, MemoDifficulty.EASY)
         scope.launch(Dispatchers.IO) {
@@ -209,26 +289,96 @@ class NoorixV2FeatureController(
 
     // ---------------- AI Actions ----------------
 
-    fun sendAiMessage(rawPrompt: String, isOnline: Boolean, isArabic: Boolean) {
+    fun setAiResponseMode(mode: AiResponseMode) {
+        _aiResponseMode.value = mode
+        v3Store.saveAiResponseMode(mode)
+    }
+
+    fun startNewAiSession() {
         if (_isAiLoading.value) return
-        val sanitized = SecurityGuard.sanitizeUserInput(rawPrompt, SecurityGuard.MAX_AI_PROMPT_LENGTH)
+        val currentMsgs = _aiMessages.value
+        if (currentMsgs.isNotEmpty() && _privacySettings.value.saveAiChatHistory) {
+            persistCurrentSessionSnapshot(currentMsgs)
+        }
+        _activeAiSessionId.value = UUID.randomUUID().toString()
+        _aiMessages.value = emptyList()
+        _aiStreamingText.value = ""
+        _aiError.value = null
+        store.clearAiChatHistory()
+    }
+
+    fun switchAiSession(sessionId: String) {
+        if (_isAiLoading.value) return
+        val target = _aiSessions.value.firstOrNull { it.id == sessionId } ?: return
+        _activeAiSessionId.value = target.id
+        _aiMessages.value = target.messages
+        _aiStreamingText.value = ""
+        _aiError.value = null
+        if (_privacySettings.value.saveAiChatHistory) {
+            store.saveAiChatHistory(target.messages)
+        }
+    }
+
+    fun deleteAiSession(sessionId: String) {
+        val next = _aiSessions.value.filterNot { it.id == sessionId }
+        _aiSessions.value = next
+        v3Store.saveAiSessions(next)
+        if (_activeAiSessionId.value == sessionId) {
+            val replacement = next.firstOrNull()
+            if (replacement != null) {
+                _activeAiSessionId.value = replacement.id
+                _aiMessages.value = replacement.messages
+                if (_privacySettings.value.saveAiChatHistory) {
+                    store.saveAiChatHistory(replacement.messages)
+                }
+            } else {
+                _activeAiSessionId.value = UUID.randomUUID().toString()
+                _aiMessages.value = emptyList()
+                store.clearAiChatHistory()
+            }
+        }
+    }
+
+    fun sendAiMessage(
+        rawPrompt: String,
+        isOnline: Boolean,
+        isArabic: Boolean,
+        attachedImage: Bitmap? = null
+    ) {
+        if (_isAiLoading.value) return
+        val effectivePrompt = if (rawPrompt.isBlank() && attachedImage != null) {
+            if (isArabic) "اشرح محتوى هذه الصورة بوضوح ودقة." else "Explain the contents of this image clearly."
+        } else {
+            rawPrompt
+        }
+
+        val suspiciousReason = SecurityGuard.classifySuspiciousInputReason(effectivePrompt)
+        val sanitized = SecurityGuard.sanitizeUserInput(effectivePrompt, SecurityGuard.MAX_AI_PROMPT_LENGTH)
         if (sanitized.isRejected) {
+            if (suspiciousReason != null) {
+                recordSecurityAlert(
+                    category = "AI_INPUT_GUARD",
+                    summaryAr = suspiciousReason.first,
+                    summaryEn = suspiciousReason.second,
+                    severity = SecurityAlertSeverity.HIGH
+                )
+            }
             _aiError.value = if (isArabic) sanitized.rejectionReasonAr else sanitized.rejectionReasonEn
             return
         }
+
         _aiError.value = null
         val userMsg = AiChatMessage(
             id = UUID.randomUUID().toString(),
             role = AiRole.USER,
             text = sanitized.cleanText,
-            timestampMillis = System.currentTimeMillis()
+            timestampMillis = System.currentTimeMillis(),
+            hasImageAttachment = attachedImage != null
         )
         val historyBeforeSend = _aiMessages.value.map { it.role.name to it.text }
         val updatedWithUser = _aiMessages.value + userMsg
         _aiMessages.value = updatedWithUser
-        if (_privacySettings.value.saveAiChatHistory) {
-            store.saveAiChatHistory(updatedWithUser)
-        }
+        syncActiveAiSession(updatedWithUser)
 
         _isAiLoading.value = true
         _aiStreamingText.value = ""
@@ -239,6 +389,8 @@ class NoorixV2FeatureController(
                 recentHistory = historyBeforeSend,
                 isOnline = isOnline,
                 isArabic = isArabic,
+                responseMode = _aiResponseMode.value,
+                attachedImage = attachedImage,
                 onChunk = { accumulated -> _aiStreamingText.value = accumulated }
             )
             _remainingAiQuota.value = aiAssistant.remainingQuotaInMinute()
@@ -255,21 +407,58 @@ class NoorixV2FeatureController(
                     )
                     val updated = _aiMessages.value + botMsg
                     _aiMessages.value = updated
-                    if (_privacySettings.value.saveAiChatHistory) {
-                        store.saveAiChatHistory(updated)
-                    }
+                    syncActiveAiSession(updated)
                 },
                 onFailure = { err ->
+                    val errMsg = err.message.orEmpty()
+                    if (errMsg.contains("Rate limit", ignoreCase = true) || errMsg.contains("الحد المؤقت")) {
+                        recordSecurityAlert(
+                            category = "AI_RATE_LIMIT",
+                            summaryAr = "تم تفعيل محدد المعدل لحماية Noorix AI من كثرة الطلبات المتتالية.",
+                            summaryEn = "Sliding-window rate limiter temporarily paused rapid AI requests.",
+                            severity = SecurityAlertSeverity.WARNING
+                        )
+                    }
                     _aiError.value = err.message
                 }
             )
         }
     }
 
+    private fun syncActiveAiSession(messages: List<AiChatMessage>) {
+        if (!_privacySettings.value.saveAiChatHistory) return
+        store.saveAiChatHistory(messages)
+        persistCurrentSessionSnapshot(messages)
+    }
+
+    private fun persistCurrentSessionSnapshot(messages: List<AiChatMessage>) {
+        if (messages.isEmpty()) return
+        val activeId = _activeAiSessionId.value
+        val title = messages.firstOrNull { it.role == AiRole.USER }?.text
+            ?.replace('\n', ' ')
+            ?.trim()
+            ?.take(40)
+            ?.ifBlank { "Noorix AI" } ?: "Noorix AI"
+        val updatedSession = AiChatSession(
+            id = activeId,
+            title = title,
+            messages = messages.takeLast(60),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        val others = _aiSessions.value.filterNot { it.id == activeId }
+        val next = (listOf(updatedSession) + others).take(20)
+        _aiSessions.value = next
+        v3Store.saveAiSessions(next)
+    }
+
     fun clearAiChat() {
+        val activeId = _activeAiSessionId.value
         _aiMessages.value = emptyList()
         _aiStreamingText.value = ""
         _aiError.value = null
+        val remaining = _aiSessions.value.filterNot { it.id == activeId }
+        _aiSessions.value = remaining
+        v3Store.saveAiSessions(remaining)
         store.clearAiChatHistory()
     }
 
@@ -296,8 +485,17 @@ class NoorixV2FeatureController(
     }
 
     fun addCustomDailyTask(rawTitle: String, rawSubtitle: String, isArabic: Boolean): Boolean {
+        val suspicious = SecurityGuard.classifySuspiciousInputReason(rawTitle)
         val cleanTitle = SecurityGuard.sanitizeUserInput(rawTitle, SecurityGuard.MAX_CUSTOM_TASK_LENGTH)
         if (cleanTitle.isRejected) {
+            if (suspicious != null) {
+                recordSecurityAlert(
+                    category = "TASK_INPUT_GUARD",
+                    summaryAr = suspicious.first,
+                    summaryEn = suspicious.second,
+                    severity = SecurityAlertSeverity.HIGH
+                )
+            }
             _dailyTaskError.value = if (isArabic) cleanTitle.rejectionReasonAr else cleanTitle.rejectionReasonEn
             return false
         }
@@ -356,6 +554,121 @@ class NoorixV2FeatureController(
 
     fun clearDailyTaskError() {
         _dailyTaskError.value = null
+    }
+
+    // ---------------- Quran Reading & Khatmah Tracker (v3.1) ----------------
+
+    fun updateSurahAyahCounts(surahs: List<SurahSummary>) {
+        if (surahs.isEmpty()) return
+        val map = _surahAyahCounts.value.toMutableMap()
+        surahs.forEach { s ->
+            if (s.number in 1..114 && s.numberOfAyahs > 0) {
+                map[s.number] = s.numberOfAyahs
+            }
+        }
+        _surahAyahCounts.value = map
+    }
+
+    fun recordSurahOpened(surahNumber: Int) {
+        if (surahNumber !in 1..114) return
+        val current = _quranTracker.value
+        val today = formatDateKey()
+        val (todayPages, nextStreak) = computeUpdatedStreak(current, today, addPage = false)
+        if (current.lastReadDateKey == today && current.readingStreakDays == nextStreak) return
+        val updated = current.copy(
+            pagesReadToday = todayPages,
+            lastReadDateKey = today,
+            readingStreakDays = nextStreak
+        )
+        _quranTracker.value = updated
+        v3Store.saveQuranTracker(updated)
+    }
+
+    fun toggleSurahCompleted(surahNumber: Int, forceComplete: Boolean? = null) {
+        if (surahNumber !in 1..114) return
+        val current = _quranTracker.value
+        val alreadyRead = surahNumber in current.readSurahNumbers
+        val markComplete = forceComplete ?: !alreadyRead
+        if (markComplete == alreadyRead) return
+
+        val today = formatDateKey()
+        val (todayPages, nextStreak) = computeUpdatedStreak(
+            current = current,
+            todayKey = today,
+            addPage = markComplete
+        )
+        val candidateSet = if (markComplete) {
+            current.readSurahNumbers + surahNumber
+        } else {
+            current.readSurahNumbers - surahNumber
+        }
+
+        val completedFullKhatmah = candidateSet.size >= 114
+        val updated = current.copy(
+            readSurahNumbers = if (completedFullKhatmah) emptySet() else candidateSet,
+            khatmahCount = if (completedFullKhatmah) current.khatmahCount + 1 else current.khatmahCount,
+            pagesReadToday = todayPages,
+            lastReadDateKey = today,
+            readingStreakDays = nextStreak
+        )
+        _quranTracker.value = updated
+        v3Store.saveQuranTracker(updated)
+
+        if (completedFullKhatmah) {
+            pushNotification(
+                type = InAppNotificationType.ACHIEVEMENT,
+                titleAr = "مبارك! أتممت ختمة القرآن الكريم",
+                titleEn = "Mubarak! Full Quran Khatmah Completed",
+                bodyAr = "تم تسجيل الختمة رقم ${updated.khatmahCount} في سجل متابعة القرآن وبدء ختمة جديدة.",
+                bodyEn = "Khatmah #${updated.khatmahCount} recorded! Your next Khatmah cycle has begun.",
+                actionRoute = "noorix_center"
+            )
+        }
+        evaluateAndSyncBadges()
+    }
+
+    fun setDailyPagesTarget(target: Int) {
+        val updated = _quranTracker.value.copy(dailyPagesTarget = target.coerceIn(1, 30))
+        _quranTracker.value = updated
+        v3Store.saveQuranTracker(updated)
+    }
+
+    fun incrementPagesReadToday(delta: Int = 1) {
+        val current = _quranTracker.value
+        val today = formatDateKey()
+        val isNewDay = current.lastReadDateKey != today
+        val basePages = if (isNewDay) 0 else current.pagesReadToday
+        val nextPages = (basePages + delta).coerceIn(0, 604)
+        val (_, nextStreak) = computeUpdatedStreak(current, today, addPage = false)
+        val updated = current.copy(
+            pagesReadToday = nextPages,
+            lastReadDateKey = today,
+            readingStreakDays = if (nextPages > 0) nextStreak.coerceAtLeast(1) else current.readingStreakDays
+        )
+        _quranTracker.value = updated
+        v3Store.saveQuranTracker(updated)
+        evaluateAndSyncBadges()
+    }
+
+    private fun computeUpdatedStreak(
+        current: QuranReadingTrackerState,
+        todayKey: String,
+        addPage: Boolean
+    ): Pair<Int, Int> {
+        val isSameDay = current.lastReadDateKey == todayKey
+        val yesterdayCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val yesterdayKey = formatDateKey(yesterdayCal)
+        val nextPages = if (isSameDay) {
+            current.pagesReadToday + if (addPage) 1 else 0
+        } else {
+            if (addPage) 1 else 0
+        }
+        val nextStreak = when {
+            isSameDay -> current.readingStreakDays.coerceAtLeast(1)
+            current.lastReadDateKey == yesterdayKey -> current.readingStreakDays + 1
+            else -> 1
+        }
+        return nextPages to nextStreak
     }
 
     // ---------------- Memorization & Recitation Actions ----------------
@@ -491,6 +804,7 @@ class NoorixV2FeatureController(
         )
         _memoProgress.value = updated
         store.saveMemorizationProgress(updated)
+        evaluateAndSyncBadges()
         _memoUi.value = current.copy(
             statusMessage = if (isArabic) {
                 "تم حفظ تمرين الحفظ في سجل التقدم المحلي بنجاح."
@@ -616,13 +930,13 @@ class NoorixV2FeatureController(
         return (0 until totalWords).shuffled(Random(System.currentTimeMillis())).take(count).toSet()
     }
 
-    // ---------------- Quran 2D Games Actions ----------------
+    // ---------------- Quran & Islamic Games (5 Levels + Auto-Save + XP/Badges) ----------------
 
     fun startGame(gameType: QuranGameType, difficulty: Int = 1, isDailyChallenge: Boolean = false) {
         _activeGameRound.value = buildQuestionForRound(
             gameType = gameType,
             isDailyChallenge = isDailyChallenge,
-            difficulty = difficulty.coerceIn(1, 3),
+            difficulty = difficulty.coerceIn(1, 5),
             questionIndex = 0,
             totalQuestions = 5,
             currentScore = 0
@@ -634,10 +948,17 @@ class NoorixV2FeatureController(
         if (round.isAnswered || round.isFinished) return
         val correct = selectedIndex == round.correctOptionIndex
         val gained = if (correct) 10 * round.difficulty else 0
+        val nextRoundScore = round.score + gained
         _activeGameRound.value = round.copy(
-            score = round.score + gained,
+            score = nextRoundScore,
             isAnswered = true,
             isLastAnswerCorrect = correct
+        )
+        // Auto-save immediately on every answered question
+        recordQuestionScoreIncrement(
+            gained = gained,
+            gameId = round.gameType.id,
+            roundScore = nextRoundScore
         )
     }
 
@@ -652,11 +973,18 @@ class NoorixV2FeatureController(
             }
             val correct = builtWords == round.arrangeTargetWords
             val gained = if (correct) 15 * round.difficulty else 0
+            val nextRoundScore = round.score + gained
             _activeGameRound.value = round.copy(
                 arrangeSelectedIndices = nextSelected,
-                score = round.score + gained,
+                score = nextRoundScore,
                 isAnswered = true,
                 isLastAnswerCorrect = correct
+            )
+            // Auto-save immediately when arrange verse completes
+            recordQuestionScoreIncrement(
+                gained = gained,
+                gameId = round.gameType.id,
+                roundScore = nextRoundScore
             )
         } else {
             _activeGameRound.value = round.copy(arrangeSelectedIndices = nextSelected)
@@ -682,15 +1010,15 @@ class NoorixV2FeatureController(
             if (round.score > prevBest) {
                 nextBestMap[round.gameType.id] = round.score
             }
-            val updated = prev.copy(
-                totalPoints = prev.totalPoints + round.score,
+            val withCompletion = prev.copy(
                 roundsCompleted = prev.roundsCompleted + 1,
                 dailyChallengeDateKey = if (round.isDailyChallenge) todayKey else prev.dailyChallengeDateKey,
                 dailyChallengeCompleted = if (round.isDailyChallenge) true else prev.dailyChallengeCompleted,
                 bestScoresByGame = nextBestMap
             )
-            _gamesProgress.value = updated
-            store.saveGamesProgress(updated)
+            val synced = syncBadgesAndLevel(withCompletion)
+            _gamesProgress.value = synced
+            store.saveGamesProgress(synced)
             _activeGameRound.value = round.copy(isFinished = true)
             return
         }
@@ -701,6 +1029,71 @@ class NoorixV2FeatureController(
             questionIndex = nextIdx,
             totalQuestions = round.totalQuestions,
             currentScore = round.score
+        )
+    }
+
+    private fun recordQuestionScoreIncrement(
+        gained: Int,
+        gameId: String,
+        roundScore: Int
+    ) {
+        val prev = _gamesProgress.value
+        val nextTotal = prev.totalPoints + gained
+        val nextBestMap = prev.bestScoresByGame.toMutableMap()
+        if (roundScore > (nextBestMap[gameId] ?: 0)) {
+            nextBestMap[gameId] = roundScore
+        }
+        val interim = prev.copy(
+            totalPoints = nextTotal,
+            bestScoresByGame = nextBestMap
+        )
+        val synced = syncBadgesAndLevel(interim)
+        _gamesProgress.value = synced
+        store.saveGamesProgress(synced)
+    }
+
+    private fun evaluateAndSyncBadges() {
+        val synced = syncBadgesAndLevel(_gamesProgress.value)
+        if (synced != _gamesProgress.value) {
+            _gamesProgress.value = synced
+            store.saveGamesProgress(synced)
+        }
+    }
+
+    private fun syncBadgesAndLevel(progress: QuranGamesProgressState): QuranGamesProgressState {
+        val newLevel = NoorixAchievementsCalculator.computeXpLevel(progress.totalPoints)
+        val computedBadges = NoorixAchievementsCalculator.buildBadges(
+            gamesProgress = progress,
+            quranTracker = _quranTracker.value,
+            dailyStreakDays = _dailyTasks.value.currentStreakDays(),
+            surahAyahCounts = _surahAyahCounts.value,
+            memoCompletedCount = _memoProgress.value.completedExercisesCount
+        )
+        val newlyUnlocked = computedBadges.filter { it.unlocked && it.id !in progress.unlockedBadges }
+        newlyUnlocked.forEach { badge ->
+            pushNotification(
+                type = InAppNotificationType.ACHIEVEMENT,
+                titleAr = "وسام جديد: ${badge.titleAr}",
+                titleEn = "New Badge: ${badge.titleEn}",
+                bodyAr = badge.descAr,
+                bodyEn = badge.descEn,
+                actionRoute = "noorix_center"
+            )
+        }
+        if (newLevel > progress.xpLevel) {
+            pushNotification(
+                type = InAppNotificationType.ACHIEVEMENT,
+                titleAr = "ارتقاء إلى المستوى $newLevel",
+                titleEn = "Leveled Up to XP Level $newLevel",
+                bodyAr = "واصل التقدم في الألعاب التعليمية وتلاوة القرآن الكريم.",
+                bodyEn = "Keep building your streak in Quran reading and educational challenges.",
+                actionRoute = "quran_games"
+            )
+        }
+        val allBadgeIds = progress.unlockedBadges + computedBadges.filter { it.unlocked }.map { it.id }
+        return progress.copy(
+            xpLevel = newLevel,
+            unlockedBadges = allBadgeIds
         )
     }
 
@@ -727,7 +1120,12 @@ class NoorixV2FeatureController(
 
         return when (gameType) {
             QuranGameType.COMPLETE_VERSE, QuranGameType.MEMORY_CHALLENGE -> {
-                val chosen = allVerses.random()
+                val lengthFiltered = when {
+                    difficulty <= 2 -> allVerses.filter { it.third.size in 3..8 }
+                    difficulty == 3 -> allVerses.filter { it.third.size in 4..12 }
+                    else -> allVerses.filter { it.third.size >= 5 }
+                }.ifEmpty { allVerses }
+                val chosen = lengthFiltered.random()
                 val hideIdx = chosen.third.indices.random()
                 val missingWord = chosen.third[hideIdx]
                 val distractors = distractionWordsPool
@@ -759,7 +1157,8 @@ class NoorixV2FeatureController(
             }
 
             QuranGameType.ARRANGE_WORDS -> {
-                val filtered = allVerses.filter { it.third.size in 3..8 }.ifEmpty { allVerses }
+                val maxWords = (5 + difficulty * 2).coerceAtMost(14)
+                val filtered = allVerses.filter { it.third.size in 3..maxWords }.ifEmpty { allVerses }
                 val chosen = filtered.random()
                 val indexedWords = chosen.third.mapIndexed { i, w -> IndexedValue(i, w) }
                 var shuffled = indexedWords.shuffled()
@@ -785,52 +1184,162 @@ class NoorixV2FeatureController(
 
             QuranGameType.SURAH_QUIZ -> {
                 val q = pickQuizQuestion(VerifiedQuranBundle.surahQuizBank, difficulty, questionIndex)
-                ActiveGameRound(
-                    gameType = gameType,
-                    isDailyChallenge = isDailyChallenge,
-                    difficulty = difficulty,
-                    questionIndex = questionIndex,
-                    totalQuestions = totalQuestions,
-                    score = currentScore,
-                    promptTitleAr = q.questionAr,
-                    promptTitleEn = q.questionEn,
-                    optionsAr = q.optionsAr,
-                    optionsEn = q.optionsEn,
-                    correctOptionIndex = q.correctIndex,
-                    explanationAr = q.explanationAr,
-                    explanationEn = q.explanationEn
-                )
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
             }
 
             QuranGameType.QURAN_KNOWLEDGE -> {
                 val q = pickQuizQuestion(VerifiedQuranBundle.quranKnowledgeBank, difficulty, questionIndex)
-                ActiveGameRound(
-                    gameType = gameType,
-                    isDailyChallenge = isDailyChallenge,
-                    difficulty = difficulty,
-                    questionIndex = questionIndex,
-                    totalQuestions = totalQuestions,
-                    score = currentScore,
-                    promptTitleAr = q.questionAr,
-                    promptTitleEn = q.questionEn,
-                    optionsAr = q.optionsAr,
-                    optionsEn = q.optionsEn,
-                    correctOptionIndex = q.correctIndex,
-                    explanationAr = q.explanationAr,
-                    explanationEn = q.explanationEn
-                )
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
+            }
+
+            QuranGameType.ISLAMIC_CHALLENGE -> {
+                val q = pickQuizQuestion(VerifiedQuranBundle.islamicChallengeBank, difficulty, questionIndex)
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
             }
         }
     }
+
+    private fun quizQuestionToRound(
+        gameType: QuranGameType,
+        isDailyChallenge: Boolean,
+        difficulty: Int,
+        questionIndex: Int,
+        totalQuestions: Int,
+        currentScore: Int,
+        q: VerifiedQuizQuestion
+    ): ActiveGameRound = ActiveGameRound(
+        gameType = gameType,
+        isDailyChallenge = isDailyChallenge,
+        difficulty = difficulty,
+        questionIndex = questionIndex,
+        totalQuestions = totalQuestions,
+        score = currentScore,
+        promptTitleAr = q.questionAr,
+        promptTitleEn = q.questionEn,
+        optionsAr = q.optionsAr,
+        optionsEn = q.optionsEn,
+        correctOptionIndex = q.correctIndex,
+        explanationAr = q.explanationAr,
+        explanationEn = q.explanationEn
+    )
 
     private fun pickQuizQuestion(
         bank: List<VerifiedQuizQuestion>,
         difficulty: Int,
         questionIndex: Int
     ): VerifiedQuizQuestion {
-        val matching = bank.filter { it.difficulty <= difficulty }.ifEmpty { bank }
-        val pool = matching.shuffled()
+        val exactMatch = bank.filter { it.difficulty == difficulty }
+        val pool = if (exactMatch.size >= 2) {
+            exactMatch.shuffled()
+        } else {
+            bank.filter { it.difficulty <= difficulty }.ifEmpty { bank }.shuffled()
+        }
         return pool[questionIndex % pool.size]
+    }
+
+    // ---------------- In-App Notifications & Security Alerts (v3.1) ----------------
+
+    fun ensureDailyNotifications() {
+        val today = formatDateKey()
+        if (v3Store.getLastDailyNudgeDateKey() == today) return
+        v3Store.setLastDailyNudgeDateKey(today)
+        val dayIndex = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val prompts = IslamicContentProvider.encouragingWorshipPrompts
+        val picked = prompts[dayIndex % prompts.size]
+        pushNotification(
+            type = InAppNotificationType.REMINDER,
+            titleAr = picked.first.first,
+            titleEn = picked.first.second,
+            bodyAr = picked.second.first,
+            bodyEn = picked.second.second,
+            actionRoute = "noorix_center"
+        )
+        pushNotification(
+            type = InAppNotificationType.CHALLENGE,
+            titleAr = "تحدي اليوم متاح الآن",
+            titleEn = "Today's Islamic Challenge Is Ready",
+            bodyAr = "افتح التحديات التعليمية بمستوياتها الخمسة وارفع نقاطك وشاراتك.",
+            bodyEn = "Open the 5-level educational challenges to earn XP and unlock badges.",
+            actionRoute = "quran_games"
+        )
+    }
+
+    fun pushNotification(
+        type: InAppNotificationType,
+        titleAr: String,
+        titleEn: String,
+        bodyAr: String,
+        bodyEn: String,
+        actionRoute: String = ""
+    ) {
+        val item = InAppNotificationItem(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            titleAr = titleAr,
+            titleEn = titleEn,
+            bodyAr = bodyAr,
+            bodyEn = bodyEn,
+            timestampMillis = System.currentTimeMillis(),
+            isRead = false,
+            actionRoute = actionRoute
+        )
+        val next = (listOf(item) + _notifications.value).take(40)
+        _notifications.value = next
+        v3Store.saveNotifications(next)
+    }
+
+    fun markNotificationRead(id: String) {
+        val next = _notifications.value.map { if (it.id == id) it.copy(isRead = true) else it }
+        _notifications.value = next
+        v3Store.saveNotifications(next)
+    }
+
+    fun markAllNotificationsRead() {
+        val next = _notifications.value.map { it.copy(isRead = true) }
+        _notifications.value = next
+        v3Store.saveNotifications(next)
+    }
+
+    fun clearNotifications() {
+        _notifications.value = emptyList()
+        v3Store.saveNotifications(emptyList())
+    }
+
+    fun recordSecurityAlert(
+        category: String,
+        summaryAr: String,
+        summaryEn: String,
+        severity: SecurityAlertSeverity = SecurityAlertSeverity.WARNING
+    ) {
+        val entry = SecurityAlertEntry(
+            id = UUID.randomUUID().toString(),
+            category = category,
+            summaryAr = summaryAr,
+            summaryEn = summaryEn,
+            timestampMillis = System.currentTimeMillis(),
+            severity = severity
+        )
+        val updated = v3Store.appendSecurityAlert(entry)
+        _securityAlerts.value = updated
+        pushNotification(
+            type = InAppNotificationType.SECURITY,
+            titleAr = "تنبيه حماية وأمان",
+            titleEn = "Security Protection Alert",
+            bodyAr = summaryAr,
+            bodyEn = summaryEn,
+            actionRoute = "security_privacy"
+        )
+    }
+
+    fun clearSecurityAlerts() {
+        v3Store.clearSecurityAlerts()
+        _securityAlerts.value = emptyList()
+    }
+
+    fun setEncouragingRemindersEnabled(enabled: Boolean, language: AppLanguage) {
+        _encouragingRemindersEnabled.value = enabled
+        v3Store.saveEncouragingRemindersEnabled(enabled)
+        notificationScheduler.scheduleWorshipEncouragementReminders(enabled, language)
     }
 
     // ---------------- Security & Privacy Actions ----------------
@@ -841,8 +1350,10 @@ class NoorixV2FeatureController(
         store.savePrivacySettings(updated)
         if (!enabled) {
             store.clearAiChatHistory()
+            v3Store.clearAiSessions()
+            _aiSessions.value = emptyList()
         } else {
-            store.saveAiChatHistory(_aiMessages.value)
+            syncActiveAiSession(_aiMessages.value)
         }
     }
 

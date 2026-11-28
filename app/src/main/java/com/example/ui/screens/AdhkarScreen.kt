@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -75,11 +77,17 @@ fun AdhkarScreen(
     onSetTasbeehTarget: (Int) -> Unit,
     onSetTasbeehPhraseIndex: (Int) -> Unit,
     onSpeakText: (String, String, String) -> Unit,
-    onSwitchToLearn: () -> Unit
+    onSwitchToLearn: () -> Unit,
+    initialTasbeehMode: Boolean = false,
+    initialCategory: AdhkarCategory = AdhkarCategory.MORNING,
+    onBack: (() -> Unit)? = null
 ) {
+    if (onBack != null) {
+        BackHandler(onBack = onBack)
+    }
     val isAr = preferences.language == AppLanguage.ARABIC
-    var showTasbeehMode by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf(AdhkarCategory.MORNING) }
+    var showTasbeehMode by remember(initialTasbeehMode) { mutableStateOf(initialTasbeehMode) }
+    var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -93,17 +101,31 @@ fun AdhkarScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isAr) "الأذكار اليومية والمسبحة" else "Daily Adhkar & Tasbeeh",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isAr) "حصن المسلم مع عداد تسبيح ذكي" else "Authentic remembrances & digital counter",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        if (onBack != null) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = if (isAr) "رجوع" else "Back",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = if (isAr) "الأذكار اليومية والمسبحة" else "Daily Adhkar & Tasbeeh",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "حصن المسلم مع عداد تسبيح ذكي" else "Authentic remembrances & digital counter",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = onSwitchToLearn,
@@ -300,6 +322,73 @@ fun AdhkarScreen(
                 }
             }
         } else {
+            // Daily Renewed Adhkar Highlight (v3.1)
+            item {
+                val renewedToday = remember {
+                    IslamicContentProvider.getDailyRenewedAdhkar(
+                        java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+                    )
+                }
+                GlassCard(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    modifier = Modifier.testTag("adhkar_daily_renewed_card")
+                ) {
+                    Text(
+                        text = if (isAr) "أذكار يومية متجددة" else "Daily Renewed Adhkar",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    renewedToday.forEach { dhikr ->
+                        val isFav = dhikr.id in preferences.favoriteAdhkarIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isAr) dhikr.titleAr else dhikr.titleEn,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = dhikr.arabicText,
+                                    fontFamily = AmiriFontFamily,
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    onSpeakText(
+                                        if (isAr) dhikr.titleAr else dhikr.titleEn,
+                                        dhikr.arabicText,
+                                        "Arabic"
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VolumeUp,
+                                    contentDescription = if (isAr) "استماع" else "Listen",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            IconButton(onClick = { onToggleFavorite(dhikr.id) }) {
+                                Icon(
+                                    imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = if (isAr) "مفضلة" else "Favorite",
+                                    tint = if (isFav) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Category Chips
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

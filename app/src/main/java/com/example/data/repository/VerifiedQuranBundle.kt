@@ -388,6 +388,108 @@ object VerifiedQuranBundle {
             explanationAr = "ذكرت سورة القدر: ﴿لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ﴾.",
             explanationEn = "Surah Al-Qadr states: Laylat al-Qadr is better than a thousand months.",
             difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "qk9",
+            questionAr = "ما هو عدد آيات القرآن الكريم المتعارف عليه برواية حفص عن عاصم؟",
+            questionEn = "What is the standard verse count of the Holy Quran in Hafs 'an Asim?",
+            optionsAr = listOf("٦٢٣٦ آية", "٦٠٠٠ آية", "٦٦٦٦ آية", "٦١٠٠ آية"),
+            optionsEn = listOf("6,236 Ayahs", "6,000 Ayahs", "6,666 Ayahs", "6,100 Ayahs"),
+            correctIndex = 0,
+            explanationAr = "عدد آيات المصحف الشريف برواية حفص هو ٦٢٣٦ آية.",
+            explanationEn = "The Quran in the Hafs 'an Asim narration has 6,236 verses.",
+            difficulty = 4
+        ),
+        VerifiedQuizQuestion(
+            id = "qk10",
+            questionAr = "كم عدد السجدات في القرآن الكريم (سجدات التلاوة)؟",
+            questionEn = "How many places of prostration (Sajdah al-Tilawah) exist in the Quran (commonly counted)?",
+            optionsAr = listOf("١٠ سجدات", "١٥ سجدة", "٧ سجدات", "٢٠ سجدة"),
+            optionsEn = listOf("10", "15", "7", "20"),
+            correctIndex = 1,
+            explanationAr = "توجد ١٥ سجدة تلاوة في المصحف الشريف وفق رواية حفص.",
+            explanationEn = "There are 15 marked places of prostration in the Hafs Mushaf.",
+            difficulty = 5
+        )
+    )
+
+    val islamicChallengeBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "ic1",
+            questionAr = "كم عدد أركان الإسلام التي بُني عليها؟",
+            questionEn = "How many Pillars of Islam are there?",
+            optionsAr = listOf("٤ أركان", "٥ أركان", "٦ أركان", "٧ أركان"),
+            optionsEn = listOf("4 Pillars", "5 Pillars", "6 Pillars", "7 Pillars"),
+            correctIndex = 1,
+            explanationAr = "أركان الإسلام خمسة: الشهادتان، إقام الصلاة، إيتاء الزكاة، صوم رمضان، وحج البيت لمن استطاع إليه سبيلاً.",
+            explanationEn = "The 5 Pillars of Islam are Shahadah, Salah, Zakah, Sawm (Ramadan), and Hajj.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "ic2",
+            questionAr = "كم عدد أركان الإيمان؟",
+            questionEn = "How many Pillars of Faith (Iman) are there?",
+            optionsAr = listOf("٥ أركان", "٦ أركان", "٤ أركان", "٧ أركان"),
+            optionsEn = listOf("5 Pillars", "6 Pillars", "4 Pillars", "7 Pillars"),
+            correctIndex = 1,
+            explanationAr = "أركان الإيمان ستة: الإيمان بالله، وملائكته، وكتبه، ورسله، واليوم الآخر، والقدر خيره وشره.",
+            explanationEn = "Belief in Allah, His angels, His books, His messengers, the Last Day, and Divine Decree.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "ic3",
+            questionAr = "ما عدد فروض الوضوء الأساسية المذكورة في آية الوضوء (المائدة: ٦)؟",
+            questionEn = "Which of these is an obligatory (Fard) step of Wudu?",
+            optionsAr = listOf("السواك", "غسل الوجه واليدين للمرفقين ومسح الرأس وغسل الرجلين", "التكبير ثلاثاً", "الاستسقاء"),
+            optionsEn = listOf("Siwak only", "Washing face, arms to elbows, wiping head, washing feet", "Reciting Tashahhud", "Standing only"),
+            correctIndex = 1,
+            explanationAr = "فروض الوضوء في سورة المائدة: غسل الوجه، واليدين إلى المرفقين، ومسح الرأس، وغسل الرجلين إلى الكعبين.",
+            explanationEn = "Surah Al-Ma'idah 5:6 specifies washing the face, arms to elbows, wiping head, and washing feet to ankles.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "ic4",
+            questionAr = "كم عدد ركعات الصلوات الخمس المفروضة في اليوم والليلة؟",
+            questionEn = "What is the total number of obligatory Rak'ahs across all five daily prayers?",
+            optionsAr = listOf("١٥ ركعة", "١٧ ركعة", "٢٠ ركعة", "١٢ ركعة"),
+            optionsEn = listOf("15 Rak'ahs", "17 Rak'ahs", "20 Rak'ahs", "12 Rak'ahs"),
+            correctIndex = 1,
+            explanationAr = "الفجر (٢) + الظهر (٤) + العصر (٤) + المغرب (٣) + العشاء (٤) = ١٧ ركعة.",
+            explanationEn = "Fajr (2) + Dhuhr (4) + Asr (4) + Maghrib (3) + Isha (4) = 17 Rak'ahs.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "ic5",
+            questionAr = "في أي صلاة تُقرأ سورة الكهف وتُلقى الخطبتان أسبوعياً؟",
+            questionEn = "Which weekly congregational prayer has two Khutbahs (sermons)?",
+            optionsAr = listOf("صلاة الفجر", "صلاة الجمعة", "صلاة الوتر", "صلاة الضحى"),
+            optionsEn = listOf("Fajr Prayer", "Jumu'ah (Friday) Prayer", "Witr Prayer", "Duha Prayer"),
+            correctIndex = 1,
+            explanationAr = "صلاة الجمعة ركعتان يسبقهما خطبتان، ويُستحب قراءة سورة الكهف يوم الجمعة.",
+            explanationEn = "Jumu'ah prayer consists of 2 Rak'ahs preceded by two sermons.",
+            difficulty = 3
+        ),
+        VerifiedQuizQuestion(
+            id = "ic6",
+            questionAr = "ما هو الدعاء المأثور الذي يُعرف بسيد الاستغفار؟",
+            questionEn = "Which authentic phrase begins Sayyid al-Istighfar?",
+            optionsAr = listOf("اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدك", "سبحان الله وبحمده", "لا حول ولا قوة إلا بالله", "حسبي الله ونعم الوكيل"),
+            optionsEn = listOf("Allāhumma Anta Rabbī lā ilāha illā Anta...", "Subḥānallāhi wa biḥamdih", "Lā ḥawla wa lā quwwata illā billāh", "Ḥasbunallāh"),
+            correctIndex = 0,
+            explanationAr = "رواه البخاري: «اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك...».",
+            explanationEn = "Narrated in Sahih Al-Bukhari 6306: 'Allāhumma Anta Rabbī lā ilāha illā Anta...'",
+            difficulty = 4
+        ),
+        VerifiedQuizQuestion(
+            id = "ic7",
+            questionAr = "كم عدد الأشهر الحرم في التقويم الهجري؟",
+            questionEn = "How many Sacred Months (Al-Ashhur Al-Hurum) are in the Hijri calendar?",
+            optionsAr = listOf("شهران", "٣ أشهر", "٤ أشهر", "٥ أشهر"),
+            optionsEn = listOf("2 months", "3 months", "4 months", "5 months"),
+            correctIndex = 2,
+            explanationAr = "الأشهر الحرم أربعة: ذو القعدة، وذو الحجة، والمحرم، ورجب (التوبة: ٣٦).",
+            explanationEn = "Four Sacred Months: Dhul-Qa'dah, Dhul-Hijjah, Muharram, and Rajab (Quran 9:36).",
+            difficulty = 5
         )
     )
 

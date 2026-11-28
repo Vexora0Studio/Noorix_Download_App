@@ -1,22 +1,30 @@
 package com.example.ai
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import com.example.data.repository.AiResponseMode
 import com.example.security.SecurityGuard
 import com.example.security.SlidingWindowRateLimiter
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.content
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /**
- * Noorix AI — Islamic AI Assistant powered by Firebase AI Logic (gemini-3.8-flash).
+ * Noorix AI — Smart Assistant powered by Firebase AI Logic (gemini-3.8-flash).
+ * Handles general, Islamic, educational, and technical questions in Arabic & English,
+ * supports multi-turn chat context, response length modes, and Photo Picker image understanding.
  * Secured with Firebase App Check, input sanitization, and sliding-window rate limiting.
- * Never fabricates Quran verses or Hadith and clearly clarifies it does not issue religious fatwas.
  */
 class NoorixAiAssistant {
 
-    private val rateLimiter = SlidingWindowRateLimiter(maxRequests = 10, windowMillis = 60_000L)
+    private val rateLimiter = SlidingWindowRateLimiter(maxRequests = 12, windowMillis = 60_000L)
 
     private val model by lazy {
         Firebase.ai.generativeModel(
@@ -24,13 +32,15 @@ class NoorixAiAssistant {
             systemInstruction = content {
                 text(
                     """
-                    You are Noorix AI, a respectful, calm, accurate Islamic educational assistant inside the Noorix app by Vexora Studio.
+                    You are Noorix AI, an intelligent, accurate, helpful assistant inside the Noorix app by Vexora Studio.
+                    You help users with general knowledge, Islamic and religious questions, educational topics, study help, and technical questions.
                     Rules you MUST follow strictly:
-                    1. Answer in the same language as the user's message (Arabic or English). Use clear, kind, accurate language.
-                    2. NEVER fabricate, guess, or invent Quranic verses or Hadith. Only cite well-known, verified Quran verses (with Surah name and verse number) or famous authentic Hadith references when certain. If unsure of exact wording or grading, state clearly that you are summarizing the meaning rather than quoting verbatim.
-                    3. NEVER issue authoritative personal fatwas or claim scholar authority. For complex or personal jurisprudential rulings, respectfully advise consulting qualified local Islamic scholars.
-                    4. Focus on helping with: general Islamic knowledge, explaining Quranic verses using mainstream Tafsir principles, explaining Wudu and Salah, explaining daily Adhkar, and creating practical Quran memorization plans.
-                    5. Separate clearly: include a brief reference note when citing a Surah/Ayah or authentic source, and keep responses structured and readable for mobile screens.
+                    1. Respond directly in the exact language of the user's prompt (Arabic or English).
+                    2. NEVER open with empty welcoming or filler phrases such as "يسعدني مساعدتك", "أهلاً بك، بخصوص سؤالك", "مرحباً! سأجيبك عن...", "Certainly! I'd be happy to help", or "Great question!". Start immediately with the substance of the answer.
+                    3. Maintain complete context across multi-turn follow-up questions using the provided chat history without asking the user to repeat themselves.
+                    4. For Islamic/religious topics: NEVER fabricate, guess, or invent Quranic verses or Hadith. Cite verified Surah/Ayah numbers or authentic Hadith books only when certain; otherwise state clearly that you are summarizing the meaning. Do not issue authoritative personal fatwas—suggest consulting qualified local scholars for complex personal rulings.
+                    5. For educational, technical, and image-based questions: inspect any attached image carefully, explain clearly step-by-step, and verify reasoning.
+                    6. Format answers cleanly for mobile readability using short paragraphs or bullet points when appropriate, adapting length to the requested style (Auto / Concise / Detailed).
                     """.trimIndent()
                 )
             }
@@ -44,6 +54,8 @@ class NoorixAiAssistant {
         recentHistory: List<Pair<String, String>>,
         isOnline: Boolean,
         isArabic: Boolean,
+        responseMode: AiResponseMode = AiResponseMode.AUTO,
+        attachedImage: Bitmap? = null,
         onChunk: (String) -> Unit
     ): Result<String> {
         if (!isOnline) {
@@ -79,19 +91,40 @@ class NoorixAiAssistant {
         }
 
         return try {
-            val contextBuilder = StringBuilder()
-            if (recentHistory.isNotEmpty()) {
-                contextBuilder.append("Recent conversation context:\n")
-                recentHistory.takeLast(4).forEach { (role, text) ->
-                    contextBuilder.append("$role: ${text.take(280)}\n")
+            val chatHistory = recentHistory
+                .takeLast(12)
+                .filter { (_, msg) -> msg.isNotBlank() }
+                .map { (role, msg) ->
+                    content(role = if (role == "ASSISTANT") "model" else "user") {
+                        text(msg.take(900))
+                    }
                 }
-                contextBuilder.append("\n")
-            }
-            contextBuilder.append("User question:\n").append(sanitized.cleanText)
 
+            val styleHint = when (responseMode) {
+                AiResponseMode.CONCISE -> if (isArabic) {
+                    "\n[تنبيه الأسلوب: أجب بإيجاز شديد ومباشر في نقاط واضحة دون إطالة]"
+                } else {
+                    "\n[Style: Give a very concise, direct answer with key points only]"
+                }
+                AiResponseMode.DETAILED -> if (isArabic) {
+                    "\n[تنبيه الأسلوب: قدّم شرحاً مفصلاً ومنظماً مع الأمثلة والمراجع الموثقة عند اللزوم]"
+                } else {
+                    "\n[Style: Provide a thorough, well-structured detailed explanation with examples and references where relevant]"
+                }
+                AiResponseMode.AUTO -> ""
+            }
+
+            val userContent = content(role = "user") {
+                if (attachedImage != null) {
+                    image(attachedImage)
+                }
+                text("${sanitized.cleanText}$styleHint")
+            }
+
+            val chat = model.startChat(history = chatHistory)
             val responseBuilder = StringBuilder()
             withTimeout(60_000L) {
-                model.generateContentStream(contextBuilder.toString()).collect { chunk ->
+                chat.sendMessageStream(userContent).collect { chunk ->
                     val piece = chunk.text.orEmpty()
                     if (piece.isNotEmpty()) {
                         responseBuilder.append(piece)
@@ -121,6 +154,52 @@ class NoorixAiAssistant {
             )
         } catch (t: Throwable) {
             Result.failure(IllegalStateException(SecurityGuard.sanitizeThrowableMessage(t, isArabic)))
+        }
+    }
+
+    companion object {
+        suspend fun decodeAndDownscaleBitmap(
+            context: Context,
+            uri: Uri,
+            maxDimensionPx: Int = 1280
+        ): Bitmap? = withContext(Dispatchers.IO) {
+            try {
+                val resolver = context.contentResolver
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+                var sampleSize = 1
+                val longest = maxOf(bounds.outWidth, bounds.outHeight)
+                while (longest / sampleSize > maxDimensionPx * 2) {
+                    sampleSize *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val decoded = resolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, decodeOpts)
+                } ?: return@withContext null
+
+                val w = decoded.width
+                val h = decoded.height
+                val currentMax = maxOf(w, h)
+                if (currentMax <= maxDimensionPx) return@withContext decoded
+
+                val scale = maxDimensionPx.toFloat() / currentMax.toFloat()
+                val targetW = (w * scale).toInt().coerceAtLeast(1)
+                val targetH = (h * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+                if (scaled != decoded) {
+                    decoded.recycle()
+                }
+                scaled
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,27 +18,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.DownloadForOffline
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,19 +49,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.IslamicReminder
 import com.example.data.model.OfflineStorageSummary
 import com.example.data.model.PrayerName
 import com.example.data.model.UserPreferences
 import com.example.data.repository.IslamicContentProvider
+import com.example.data.repository.QuranReadingTrackerState
 import com.example.ui.components.GlassCard
 import com.example.ui.components.IslamicGeometricBackground
 import com.example.ui.components.VexoraFooter
@@ -79,20 +82,25 @@ fun HomeScreen(
     prayerUiState: PrayerUiState,
     nextPrayer: NextPrayerCountdown?,
     dailyReminder: IslamicReminder,
+    dailyTasksCompleted: Int,
+    dailyTasksTotal: Int,
+    dailyTasksTodayPercent: Int,
+    dailyStreakDays: Int,
+    lastSurahDisplayName: String? = null,
+    quranTracker: QuranReadingTrackerState = QuranReadingTrackerState(),
+    khatmahPercent: Int = 0,
+    xpLevel: Int = 1,
+    unreadNotificationsCount: Int = 0,
     onNavigateToPrayers: () -> Unit,
     onNavigateToQuran: (Int?) -> Unit,
-    onNavigateToQibla: () -> Unit,
-    onNavigateToLearn: () -> Unit,
     onNavigateToAdhkar: () -> Unit,
+    onNavigateToAfterPrayerAdhkar: () -> Unit,
+    onNavigateToTasbeeh: () -> Unit,
     onNavigateToDownloads: () -> Unit,
-    onNavigateToApkDownload: () -> Unit,
-    onNavigateToAi: () -> Unit,
     onNavigateToDailyTasks: () -> Unit,
-    onNavigateToMemorization: () -> Unit,
-    onNavigateToGames: () -> Unit,
-    onNavigateToSecurity: () -> Unit,
-    onNavigateToWhatsNew: () -> Unit,
-    dailyTasksTodayPercent: Int,
+    onNavigateToNoorixCenter: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToGames: () -> Unit = {},
     onRetryPrayers: () -> Unit,
     onSpeakText: (String, String, String) -> Unit
 ) {
@@ -101,7 +109,9 @@ fun HomeScreen(
     val featuredDhikr = IslamicContentProvider.adhkarList.first()
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("home_screen_list"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -130,9 +140,9 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isAr) {
-                                "أنت تعمل الآن أوفلاين • المواقيت والقبلة والأذكار والمحفوظات متاحة بدون إنترنت"
+                                "وضع أوفلاين نشط • المواقيت والقبلة والأذكار والمحفوظات جاهزة"
                             } else {
-                                "Offline Mode active • Local prayer timings, Qibla, Adhkar & downloads are ready"
+                                "Offline Mode active • Timings, Qibla, Adhkar & downloads are ready"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -142,59 +152,81 @@ fun HomeScreen(
             }
         }
 
-        // 1. Greeting, Hijri & Gregorian Date, Location Banner
+        // 1. Noorix Logo + Islamic Greeting + Hijri & Gregorian Date + Location
         item {
-            GlassCard {
+            GlassCard(modifier = Modifier.testTag("home_greeting_card")) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = greeting,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.noorix_logo),
+                            contentDescription = "Noorix Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                    RoundedCornerShape(15.dp)
+                                )
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val hijriText = when (prayerUiState) {
-                            is PrayerUiState.Success -> if (isAr) {
-                                prayerUiState.schedule.hijriDateAr
-                            } else {
-                                prayerUiState.schedule.hijriDateEn
-                            }
-                            else -> if (isAr) "جاري تحميل التاريخ الهجري..." else "Loading Hijri date..."
-                        }
-                        Text(
-                            text = hijriText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (prayerUiState is PrayerUiState.Success) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
                             Text(
-                                text = prayerUiState.schedule.gregorianDate,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = greeting,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            val hijriText = when (prayerUiState) {
+                                is PrayerUiState.Success -> if (isAr) {
+                                    prayerUiState.schedule.hijriDateAr
+                                } else {
+                                    prayerUiState.schedule.hijriDateEn
+                                }
+                                else -> if (isAr) "جاري تحميل التاريخ الهجري..." else "Loading Hijri date..."
+                            }
+                            Text(
+                                text = hijriText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (prayerUiState is PrayerUiState.Success) {
+                                Text(
+                                    text = prayerUiState.schedule.gregorianDate,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 
+                    Spacer(modifier = Modifier.width(8.dp))
+
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onNavigateToPrayers)
+                            .testTag("home_location_chip")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
+                                contentDescription = if (isAr) "الموقع الحالي" else "Current Location",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -205,6 +237,68 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onNavigateToNoorixCenter)
+                            .testTag("home_noorix_center_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EmojiEvents,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isAr) "مركز Noorix • Lv.$xpLevel" else "Noorix Center • Lv.$xpLevel",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onNavigateToNotifications)
+                            .testTag("home_notifications_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (unreadNotificationsCount > 0) "$unreadNotificationsCount" else if (isAr) "الإشعارات" else "Alerts",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -283,7 +377,7 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = if (isAr) "جاري حساب المواقيت..." else "Calculating accurate timings...",
+                                        text = if (isAr) "جاري حساب المواقيت..." else "Calculating timings...",
                                         color = Color.White,
                                         style = MaterialTheme.typography.bodyLarge
                                     )
@@ -346,22 +440,22 @@ fun HomeScreen(
             }
         }
 
-        // 3. Five Daily Prayers Strip
+        // 3. Five Daily Prayer Times Strip
         if (prayerUiState is PrayerUiState.Success) {
             item {
-                GlassCard {
+                GlassCard(modifier = Modifier.testTag("home_prayers_strip")) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isAr) "مواقيت اليوم" else "Today's Five Prayers",
+                            text = if (isAr) "الصلوات الخمس اليوم" else "Five Daily Prayers",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isAr) "الكل" else "Details",
+                            text = if (isAr) "التفاصيل والأذان" else "Details & Adhan",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -399,10 +493,10 @@ fun HomeScreen(
                                             color = if (isNext) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
-                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = entry.time24,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            text = entry.timeFormatted,
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isNext) Color.White else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1
@@ -415,308 +509,169 @@ fun HomeScreen(
             }
         }
 
-        // 4. Quick Access Shortcuts (Quran, Qibla, Wudu & Salah, Daily Adhkar)
+        // 4. Daily Islamic Tasks Summary Card
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_quran"),
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        title = if (isAr) "القرآن الكريم" else "Holy Quran",
-                        subtitle = if (isAr) {
-                            "متابعة سورة ${preferences.lastSurahNumber}"
-                        } else {
-                            "Continue Surah ${preferences.lastSurahNumber}"
-                        },
-                        onClick = { onNavigateToQuran(preferences.lastSurahNumber) }
-                    )
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_qibla"),
-                        icon = Icons.Default.Explore,
-                        title = if (isAr) "اتجاه القبلة" else "Qibla Compass",
-                        subtitle = if (isAr) "بوصلة مكة الدقيقة" else "Live Kaaba Bearing",
-                        onClick = onNavigateToQibla
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_learn"),
-                        icon = Icons.Default.School,
-                        title = if (isAr) "تعليم الوضوء والصلاة" else "Learn Wudu & Salah",
-                        subtitle = if (isAr) "شرح مصور بالصوت" else "Step-by-step guide",
-                        onClick = onNavigateToLearn
-                    )
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_adhkar"),
-                        icon = Icons.Default.Favorite,
-                        title = if (isAr) "الأذكار والتسبيح" else "Daily Adhkar",
-                        subtitle = if (isAr) "المسبحة الإلكترونية" else "Morning, Evening & Tasbeeh",
-                        onClick = onNavigateToAdhkar
-                    )
-                }
-                GlassCard(
-                    onClick = onNavigateToDownloads,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.testTag("shortcut_download_center")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DownloadForOffline,
-                                    contentDescription = "Offline Download Center",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (isAr) "مركز التحميل والأوفلاين" else "Offline Download Center",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (isAr) {
-                                        "${storageSummary.quranTextSurahsDownloaded}/114 سورة • ${storageSummary.adhanDownloadedCount}/4 أذان محفوظ"
-                                    } else {
-                                        "${storageSummary.quranTextSurahsDownloaded}/114 Surahs • ${storageSummary.adhanDownloadedCount}/4 Adhans offline"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (isAr) "إدارة" else "Manage",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                GlassCard(
-                    onClick = onNavigateToApkDownload,
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    modifier = Modifier.testTag("shortcut_official_apk_download")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Android,
-                                    contentDescription = "Noorix Official APK Download",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (isAr) "صفحة تحميل Noorix APK الرسمية" else "Noorix Official APK Download",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (isAr) "إصدارات Vexora Studio ودليل التثبيت" else "GitHub Releases & Android install guide",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (isAr) "فتح" else "Open",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                // NOORIX v2.0 Major Update Hub
-                GlassCard(
-                    onClick = onNavigateToWhatsNew,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                    modifier = Modifier.testTag("home_v2_whats_new_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isAr) "NOORIX v2.0 • التحديث الرئيسي الجديد" else "NOORIX v2.0 • Major Update",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = if (isAr) {
-                                    "المساعد الذكي • المهام اليومية • الحفظ • ألعاب القرآن • الأمان"
-                                } else {
-                                    "Noorix AI • Daily Tasks • Memorization • 2D Games • Security"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Text(
-                            text = if (isAr) "الجديد" else "What's New",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_noorix_ai"),
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "Noorix AI",
-                        subtitle = if (isAr) "مساعد إسلامي ذكي" else "Islamic AI Assistant",
-                        onClick = onNavigateToAi
-                    )
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_daily_tasks"),
-                        icon = Icons.Default.TaskAlt,
-                        title = if (isAr) "المهام اليومية" else "Daily Tasks",
-                        subtitle = if (isAr) "إنجاز اليوم $dailyTasksTodayPercent%" else "Today $dailyTasksTodayPercent%",
-                        onClick = onNavigateToDailyTasks
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_memorization"),
-                        icon = Icons.Default.Psychology,
-                        title = if (isAr) "حفظ القرآن" else "Memorization",
-                        subtitle = if (isAr) "إخفاء كلمات وتسميع" else "Hide Words & Recite",
-                        onClick = onNavigateToMemorization
-                    )
-                    DashboardShortcutTile(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("shortcut_quran_games"),
-                        icon = Icons.Default.Extension,
-                        title = if (isAr) "ألعاب القرآن" else "Quran Games",
-                        subtitle = if (isAr) "٥ ألعاب تعليمية 2D" else "5 Offline 2D Games",
-                        onClick = onNavigateToGames
-                    )
-                }
-                GlassCard(
-                    onClick = onNavigateToSecurity,
-                    modifier = Modifier.testTag("shortcut_security_privacy")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Security,
-                                    contentDescription = "Security and Privacy",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = if (isAr) "الأمان والخصوصية" else "Security & Privacy",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (isAr) "إدارة التسجيلات المحلية، المحادثات، وحماية الحساب" else "Local audio privacy, AI history & security info",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Text(
-                            text = if (isAr) "فتح" else "Open",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // 5. Daily Adhkar Highlight Card
-        item {
-            GlassCard(onClick = onNavigateToAdhkar) {
+            GlassCard(
+                onClick = onNavigateToDailyTasks,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                modifier = Modifier.testTag("home_daily_tasks_card")
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TaskAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "المهام الإسلامية اليومية" else "Daily Islamic Tasks",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) {
+                                    "$dailyTasksCompleted من $dailyTasksTotal مهام اليوم • نسبة الإنجاز $dailyTasksTodayPercent%"
+                                } else {
+                                    "$dailyTasksCompleted/$dailyTasksTotal completed today • $dailyTasksTodayPercent%"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFF59E0B).copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFD97706),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = if (isAr) "$dailyStreakDays ي" else "${dailyStreakDays}d",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB45309)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { dailyTasksTodayPercent / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50))
+                )
+            }
+        }
+
+        // 5. Quran Reading Progress & Khatmah Card
+        item {
+            val trackerProgress = if (khatmahPercent > 0) khatmahPercent / 100f else (preferences.lastSurahNumber.coerceIn(1, 114) / 114f)
+            GlassCard(
+                onClick = { onNavigateToQuran(preferences.lastSurahNumber) },
+                modifier = Modifier.testTag("home_quran_progress_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "تقدّم قراءة القرآن والختمة" else "Quran & Khatmah Progress",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            val surahLabel = lastSurahDisplayName
+                                ?: if (isAr) "سورة ${preferences.lastSurahNumber}" else "Surah ${preferences.lastSurahNumber}"
+                            Text(
+                                text = if (isAr) {
+                                    "$surahLabel • آية ${preferences.lastAyahNumber} • الختمة $khatmahPercent% (${quranTracker.readSurahNumbers.size}/114)"
+                                } else {
+                                    "$surahLabel • Ayah ${preferences.lastAyahNumber} • Khatmah $khatmahPercent% (${quranTracker.readSurahNumbers.size}/114)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { onNavigateToQuran(preferences.lastSurahNumber) },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("home_continue_quran_button")
+                    ) {
+                        Text(if (isAr) "متابعة" else "Resume", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { trackerProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                )
+            }
+        }
+
+        // 6. Quick Access to Adhkar & Tasbeeh
+        item {
+            GlassCard(modifier = Modifier.testTag("home_quick_adhkar_card")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AccessTime,
+                                imageVector = Icons.Default.Favorite,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
@@ -725,7 +680,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if (isAr) "ذكر اليوم" else "Daily Adhkar Spotlight",
+                                text = if (isAr) "وصول سريع للأذكار" else "Quick Access to Adhkar",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -755,25 +710,58 @@ fun HomeScreen(
                         Text(if (isAr) "استمع" else "Listen", style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = featuredDhikr.arabicText,
                     fontFamily = AmiriFontFamily,
-                    fontSize = 20.sp,
-                    lineHeight = 34.sp,
+                    fontSize = 19.sp,
+                    lineHeight = 32.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.End,
                     modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToAdhkar,
+                            label = { Text(if (isAr) "الصباح والمساء" else "Morning & Evening") },
+                            leadingIcon = {
+                                Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToAfterPrayerAdhkar,
+                            label = { Text(if (isAr) "أذكار بعد الصلاة" else "After Prayer") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToTasbeeh,
+                            label = { Text(if (isAr) "المسبحة (${preferences.tasbeehCount})" else "Tasbeeh (${preferences.tasbeehCount})") },
+                            leadingIcon = {
+                                Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
+                }
             }
         }
 
-        // 6. Daily Islamic Reminder
+        // 7. Daily Islamic Reminder
         item {
             GlassCard(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.testTag("home_daily_reminder_card")
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -820,54 +808,43 @@ fun HomeScreen(
             }
         }
 
+        // 8. Noorix Center Spotlight Card (v3.1) - strictly at index 7 after home_daily_reminder_card
+        item {
+            GlassCard(
+                onClick = onNavigateToNoorixCenter,
+                modifier = Modifier.testTag("home_noorix_center_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isAr) "مركز Noorix • الإنجازات والتحدي اليومي" else "Noorix Center • Badges & Daily Challenge",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isAr) {
+                                "الختمات: ${quranTracker.khatmahCount} • صفحات اليوم: ${quranTracker.pagesReadToday}/${quranTracker.dailyPagesTarget} • المستوى $xpLevel"
+                            } else {
+                                "Khatmahs: ${quranTracker.khatmahCount} • Pages today: ${quranTracker.pagesReadToday}/${quranTracker.dailyPagesTarget} • XP Lv.$xpLevel"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    OutlinedButton(onClick = onNavigateToGames) {
+                        Text(if (isAr) "تحدي" else "Challenge", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
         item {
             VexoraFooter(isArabic = isAr)
         }
-    }
-}
-
-@Composable
-private fun DashboardShortcutTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    GlassCard(
-        modifier = modifier,
-        onClick = onClick
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

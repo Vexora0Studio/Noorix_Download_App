@@ -23,7 +23,9 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,7 +52,10 @@ import com.example.BuildConfig
 import com.example.data.model.AppLanguage
 import com.example.data.model.UserPreferences
 import com.example.data.repository.PrivacySettingsState
+import com.example.data.repository.SecurityAlertEntry
+import com.example.data.repository.SecurityAlertSeverity
 import com.example.ui.components.GlassCard
+import com.example.updater.AppVersionRegistry
 
 @Composable
 fun SecurityPrivacyScreen(
@@ -58,10 +63,12 @@ fun SecurityPrivacyScreen(
     privacySettings: PrivacySettingsState,
     privateRecordingsCount: Int,
     aiHistoryCount: Int,
+    securityAlerts: List<SecurityAlertEntry> = emptyList(),
     onToggleSaveAiHistory: (Boolean) -> Unit,
     onToggleLocalRecording: (Boolean) -> Unit,
     onClearAiChat: () -> Unit,
     onDeleteAllRecordings: () -> Int,
+    onClearSecurityAlerts: () -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -211,7 +218,7 @@ fun SecurityPrivacyScreen(
                     Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isAr) "حماية NOORIX v2.0 المنفّذة فعلياً" else "Implemented Security Safeguards",
+                        text = if (isAr) "حماية NOORIX v${BuildConfig.VERSION_NAME} المنفّذة فعلياً" else "Implemented Security Safeguards",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -220,15 +227,15 @@ fun SecurityPrivacyScreen(
                 val itemsList = if (isAr) listOf(
                     "توثيق طلبات الذكاء الاصطناعي عبر Firebase App Check بدون أي مفاتيح API مكشوفة في التطبيق.",
                     "فحص وتنظيف جميع مدخلات المستخدم وحظر وسوم HTML/XSS والأنماط الخطرة قبل الإرسال.",
-                    "تحديد معدل الطلبات (Rate Limiting) بحد أقصى ١٠ طلبات في الدقيقة لحماية الخدمة.",
-                    "عزل التسجيلات الصوتية وبيانات المهام والحفظ داخل مجلد التطبيق الخاص (MODE_PRIVATE).",
-                    "التحقق الصارم من روابط HTTPS ومستودعات التحميل المسموح بها فقط."
+                    "تحديد معدل الطلبات (Rate Limiting) مع تسجيل تنبيهات الأمان عند أي نشاط غير طبيعي.",
+                    "اختيار الصور في Noorix AI عبر Android Photo Picker بدون صلاحيات تخزين واسعة.",
+                    "عزل التسجيلات الصوتية وبيانات المهام والختمة داخل مجلد التطبيق الخاص والتحقق من توقيع تحديثات APK."
                 ) else listOf(
                     "Firebase App Check attestation on AI requests with zero hardcoded client API keys.",
-                    "Input validation blocking HTML/XSS and SQL-like payloads across AI prompts and custom tasks.",
-                    "Sliding-window rate limiter (max 10 AI prompts/minute).",
-                    "Private voice recordings & user progress confined to app-private filesDir.",
-                    "Strict HTTPS & GitHub host allowlisting for APK downloads."
+                    "Input validation blocking HTML/XSS & SQL payloads across AI prompts and custom tasks.",
+                    "Sliding-window rate limiter & abnormal security activity alerting.",
+                    "Zero-storage-permission Photo Picker for AI vision attachments.",
+                    "Private voice recordings & progress confined to filesDir + strict APK signature checks."
                 )
                 itemsList.forEach { bullet ->
                     Row(
@@ -243,6 +250,75 @@ fun SecurityPrivacyScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(bullet, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+
+        // Security Alerts Log (v3.1)
+        item {
+            GlassCard(modifier = Modifier.testTag("security_alerts_card")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) {
+                            "تنبيهات النشاط الأمني (${securityAlerts.size})"
+                        } else {
+                            "Abnormal Activity Security Alerts (${securityAlerts.size})"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (securityAlerts.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onClearSecurityAlerts,
+                            modifier = Modifier.testTag("security_clear_alerts_btn")
+                        ) {
+                            Text(if (isAr) "مسح التنبيهات" else "Clear Alerts")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                if (securityAlerts.isEmpty()) {
+                    Text(
+                        text = if (isAr) {
+                            "لم يتم رصد أي نشاط غير طبيعي حتى الآن — الحماية نشطة."
+                        } else {
+                            "No abnormal activity detected — all protection guards are active."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF059669)
+                    )
+                } else {
+                    securityAlerts.take(8).forEach { alert ->
+                        val alertColor = when (alert.severity) {
+                            SecurityAlertSeverity.HIGH -> MaterialTheme.colorScheme.error
+                            SecurityAlertSeverity.WARNING -> Color(0xFFD97706)
+                            SecurityAlertSeverity.INFO -> MaterialTheme.colorScheme.primary
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = alertColor.copy(alpha = 0.12f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = alert.category,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = alertColor,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) alert.summaryAr else alert.summaryEn,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -285,6 +361,8 @@ fun WhatsNewV2Screen(
     onOpenGames: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenApkDownload: () -> Unit,
+    onOpenAppUpdates: () -> Unit = onOpenApkDownload,
+    onOpenNoorixCenter: () -> Unit = onOpenDailyTasks,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -309,12 +387,12 @@ fun WhatsNewV2Screen(
                     }
                     Column {
                         Text(
-                            text = if (isAr) "الجديد في NOORIX v2.0" else "What's New in NOORIX v2.0",
+                            text = if (isAr) "الجديد في NOORIX v3.1" else "What's New in NOORIX v3.1",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isAr) "ترقية كبرى من استوديو فيكسورا • Vexora Studio" else "Major Upgrade by Vexora Studio",
+                            text = if (isAr) "تحديث رئيسي • Powered by Vexora Studio" else "Major Update • Powered by Vexora Studio",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -323,7 +401,58 @@ fun WhatsNewV2Screen(
             }
         }
 
+        // Release History from AppVersionRegistry
+        items(AppVersionRegistry.releases.size) { rIdx ->
+            val rel = AppVersionRegistry.releases[rIdx]
+            GlassCard {
+                Text(
+                    text = if (isAr) rel.titleAr else rel.titleEn,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "v${rel.versionName} • ${rel.releaseDate}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                val feats = if (isAr) rel.newFeaturesAr else rel.newFeaturesEn
+                feats.forEach { feat ->
+                    Text(
+                        text = "• $feat",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
         val entries = listOf(
+            WhatsNewFeatureRow(
+                icon = Icons.Default.TaskAlt,
+                titleAr = "جديد v3.1: مركز Noorix ومتابعة الختمة",
+                titleEn = "New in v3.1: Unified Noorix Center & Khatmah Tracker",
+                descAr = "إحصائيات ختم القرآن (%)، الأوسمة، التحديات، المفضلة، والإشعارات الداخلية في مكان واحد.",
+                descEn = "Khatmah completion %, badges, challenges, favorites, and internal notifications in one hub.",
+                onClick = onOpenNoorixCenter
+            ),
+            WhatsNewFeatureRow(
+                icon = Icons.Default.SystemUpdate,
+                titleAr = "جديد v3.0: نظام التحديث من داخل التطبيق",
+                titleEn = "New in v3.0: Real In-App App Updater",
+                descAr = "تحقق تلقائياً من إصدارات Vexora Studio الرسمية على GitHub مع عرض الحجم والمميزات وشريط تقدم التحميل والسرعة وسجل التحديثات.",
+                descEn = "Checks official Vexora Studio GitHub Releases, displays release notes & APK size, live download progress & speed, and update log.",
+                onClick = onOpenAppUpdates
+            ),
+            WhatsNewFeatureRow(
+                icon = Icons.Default.VerifiedUser,
+                titleAr = "جديد v3.0: التحقق الأمني من التوقيع والحزمة",
+                titleEn = "New in v3.0: Pre-Install APK & Signature Verification",
+                descAr = "فحص تلقائي لتطابق معرّف التطبيق، توقيع Vexora Studio الرقمي، ومنع الرجوع لإصدارات أقدم مع الحفاظ الكامل على بياناتك.",
+                descEn = "Verifies package ID, Vexora Studio signing certificate, SHA-256 checksum, and launches the official Android installer safely.",
+                onClick = onOpenAppUpdates
+            ),
             WhatsNewFeatureRow(
                 icon = Icons.Rounded.AutoAwesome,
                 titleAr = "١. مساعد Noorix AI الإسلامي",

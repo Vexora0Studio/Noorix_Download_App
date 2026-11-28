@@ -578,4 +578,31 @@ object IslamicContentProvider {
             sourceAr = "سورة الشرح • الآية ٥-٦"
         )
     )
+
+    fun getDailyRenewedAdhkar(dayOfYear: Int): List<DhikrItem> {
+        if (adhkarList.isEmpty()) return emptyList()
+        val count = minOf(3, adhkarList.size)
+        val start = dayOfYear.coerceAtLeast(0) % adhkarList.size
+        return (0 until count).map { offset ->
+            adhkarList[(start + offset * 4) % adhkarList.size]
+        }.distinctBy { it.id }
+    }
+
+    val encouragingWorshipPrompts: List<Pair<Pair<String, String>, Pair<String, String>>> = listOf(
+        Pair(
+            "تشجيع يومي على القرآن" to "Daily Quran Encouragement",
+            "بضع آيات اليوم تقربك خطوة مباركة نحو إتمام ختمتك — افتح مصحفك الآن ولو لصفحة واحدة." to
+                "A few verses today move your Khatmah forward — open the Quran for even a single page."
+        ),
+        Pair(
+            "حصّن يومك بذكر الله" to "Daily Adhkar Boost",
+            "خصص دقيقة لأذكار الصباح أو المساء المتجددة لتنال السكينة والبركة في وقتك." to
+                "Take one mindful minute for today's renewed Adhkar and Tasbeeh."
+        ),
+        Pair(
+            "التحدي الإسلامي اليومي جاهز" to "Daily Islamic Challenge Ready",
+            "اختبر حفظك ومعلوماتك الشرعية في التحدي اليومي واكسب نقاطاً وشارات جديدة!" to
+                "Complete today's educational Islamic challenge to earn XP and unlock badges!"
+        )
+    )
 }

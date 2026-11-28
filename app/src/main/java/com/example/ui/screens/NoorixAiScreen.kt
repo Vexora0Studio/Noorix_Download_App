@@ -4,12 +4,15 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,16 +36,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -53,50 +67,59 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.ai.NoorixAiAssistant
 import com.example.data.model.AppLanguage
 import com.example.data.model.UserPreferences
 import com.example.data.repository.AiChatMessage
+import com.example.data.repository.AiChatSession
+import com.example.data.repository.AiResponseMode
 import com.example.data.repository.AiRole
 import com.example.security.SecurityGuard
 import com.example.ui.components.GlassCard
+import kotlinx.coroutines.launch
 
 private data class SuggestedPrompt(val titleAr: String, val titleEn: String, val queryAr: String, val queryEn: String)
 
-private val islamicSuggestedPrompts = listOf(
+private val aiSuggestedPrompts = listOf(
     SuggestedPrompt(
         "تفسير سورة الفاتحة",
         "Explain Surah Al-Fatiha",
         "اشرح لي معاني سورة الفاتحة باختصار وبأسلوب ميسر مع التفسير الموثق.",
-        "Briefly explain the core meanings of Surah Al-Faatiha based on classical Tafsir."
+        "Explain the core meanings of Surah Al-Faatiha based on classical Tafsir."
     ),
     SuggestedPrompt(
-        "خطوات الوضوء والصلاة",
-        "Wudu & Salah steps",
+        "خطة حفظ قرآنية",
+        "30-day Quran plan",
+        "ضع لي خطة عملية لحفظ جزء عمّ خلال ٣٠ يوماً مع وقت للمراجعة اليومية.",
+        "Create a practical 30-day memorization and review schedule for Juz Amma."
+    ),
+    SuggestedPrompt(
+        "أركان الوضوء والصلاة",
+        "Wudu & Salah guide",
         "اشرح لي أركان وسنن الوضوء والصلاة خطوة بخطوة.",
         "Explain the obligatory steps and Sunnah of Wudu and Salah clearly."
     ),
     SuggestedPrompt(
-        "خطة حفظ قرآنية ٣٠ يوماً",
-        "30-day Quran plan",
-        "ضع لي خطة عملية لحفظ جزء عمّ خلال ٣٠ يوماً مع وقت للمراجعة اليومية.",
-        "Create a realistic 30-day memorization and review schedule for Juz Amma."
-    ),
-    SuggestedPrompt(
-        "معنى أذكار الصباح",
-        "Morning Adhkar meaning",
-        "ما فضل ومعنى سيد الاستغفار وأذكار الصباح؟",
-        "What is the meaning and virtue of Sayyid al-Istighfar and morning Adhkar?"
+        "سؤال تعليمي / تقني",
+        "Study & Tech help",
+        "كيف أنظم جدول مذاكرة فعال للبرمجة والعلوم مع أوقات الصلاة؟",
+        "How can I build an effective daily study and coding schedule balanced around prayer times?"
     )
 )
 
@@ -109,19 +132,55 @@ fun NoorixAiScreen(
     isLoading: Boolean,
     errorMessage: String?,
     remainingQuota: Int,
-    onSendMessage: (String) -> Unit,
+    sessions: List<AiChatSession> = emptyList(),
+    activeSessionId: String = "",
+    responseMode: AiResponseMode = AiResponseMode.AUTO,
+    onNewSession: () -> Unit = {},
+    onSelectSession: (String) -> Unit = {},
+    onDeleteSession: (String) -> Unit = {},
+    onSelectResponseMode: (AiResponseMode) -> Unit = {},
+    onSendMessage: (String, Bitmap?) -> Unit,
     onClearChat: () -> Unit,
     onDismissError: () -> Unit,
     onSpeakText: (String, String, String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    showBackButton: Boolean = true
 ) {
-    BackHandler(onBack = onBack)
+    if (showBackButton) {
+        BackHandler(onBack = onBack)
+    }
 
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     val isAr = preferences.language == AppLanguage.ARABIC
     var promptInput by remember { mutableStateOf("") }
     var voiceNotice by remember { mutableStateOf<String?>(null) }
+    var copiedNotice by remember { mutableStateOf(false) }
+    var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var showSessionsDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val decoded = NoorixAiAssistant.decodeAndDownscaleBitmap(context, uri)
+                if (decoded != null) {
+                    attachedBitmap = decoded
+                    voiceNotice = null
+                } else {
+                    voiceNotice = if (isAr) {
+                        "تعذر قراءة الصورة المختارة. جرّب صورة أخرى."
+                    } else {
+                        "Could not read the selected image. Try another photo."
+                    }
+                }
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -145,7 +204,7 @@ fun NoorixAiScreen(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isAr) "ar-SA" else "en-US")
             putExtra(
                 RecognizerIntent.EXTRA_PROMPT,
-                if (isAr) "تحدث بسؤالك الإسلامي..." else "Speak your Islamic question..."
+                if (isAr) "تحدث بسؤالك..." else "Speak your question..."
             )
         }
         try {
@@ -180,12 +239,80 @@ fun NoorixAiScreen(
         }
     }
 
+    if (showSessionsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSessionsDialog = false },
+            title = { Text(if (isAr) "المحادثات المحفوظة (${sessions.size})" else "Saved Chats (${sessions.size})") },
+            text = {
+                if (sessions.isEmpty()) {
+                    Text(if (isAr) "لا توجد محادثات محفوظة بعد." else "No saved conversations yet.")
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.height(260.dp)
+                    ) {
+                        items(sessions, key = { it.id }) { session ->
+                            val isActive = session.id == activeSessionId
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelectSession(session.id)
+                                        showSessionsDialog = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = session.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (isAr) "${session.messages.size} رسالة" else "${session.messages.size} messages",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteSession(session.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = if (isAr) "حذف المحادثة" else "Delete Session",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSessionsDialog = false }) {
+                    Text(if (isAr) "إغلاق" else "Close")
+                }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        // Top Bar
+        // Top Bar + Session & Mode Controls
         GlassCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -193,12 +320,14 @@ fun NoorixAiScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isAr) "رجوع" else "Back",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (isAr) "رجوع" else "Back",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,26 +346,79 @@ fun NoorixAiScreen(
                         }
                         Text(
                             text = if (isAr) {
-                                "مساعد إسلامي ذكي • الحصة المتبقية: $remainingQuota/د"
+                                "Gemini 3.8 Flash • الحصة المتبقية: $remainingQuota/د"
                             } else {
-                                "Islamic Assistant • Remaining quota: $remainingQuota/min"
+                                "Gemini 3.8 Flash • Quota: $remainingQuota/min"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                IconButton(
-                    onClick = onClearChat,
-                    enabled = messages.isNotEmpty() && !isLoading,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("ai_clear_chat_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteSweep,
-                        contentDescription = if (isAr) "مسح المحادثة" else "Clear Chat",
-                        tint = if (messages.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { showSessionsDialog = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("ai_sessions_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = if (isAr) "المحادثات المحفوظة" else "Saved Chats",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            attachedBitmap = null
+                            promptInput = ""
+                            onNewSession()
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("ai_new_chat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddComment,
+                            contentDescription = if (isAr) "محادثة جديدة" else "New Chat",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(
+                        onClick = onClearChat,
+                        enabled = messages.isNotEmpty() && !isLoading,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("ai_clear_chat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = if (isAr) "مسح المحادثة" else "Clear Chat",
+                            tint = if (messages.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Response Mode Chips (Auto / Concise / Detailed)
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(AiResponseMode.entries) { mode ->
+                    FilterChip(
+                        selected = responseMode == mode,
+                        onClick = { onSelectResponseMode(mode) },
+                        label = {
+                            Text(
+                                text = if (isAr) mode.titleAr else mode.titleEn,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag("ai_mode_${mode.name}")
                     )
                 }
             }
@@ -262,9 +444,9 @@ fun NoorixAiScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (isAr) {
-                            "الشرح مولّد بالذكاء الاصطناعي ولا يُعدّ فتوى شرعية. تحقّق دائماً من النصوص في قسم القرآن والأذكار."
+                            "مساعد شامل للمعرفة العامة والدينية والتعليمية والتقنية • تحقّق دائماً من النصوص في المصحف ولا يُعدّ فتوى شرعية."
                         } else {
-                            "AI responses provide educational guidance only and are not formal fatwas. Verify scriptural text in the Quran & Adhkar sections."
+                            "Handles general, Islamic, educational & technical queries • Verify Quran text directly; not a formal fatwa."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -308,6 +490,31 @@ fun NoorixAiScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
+        AnimatedVisibility(visible = copiedNotice) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF10B981).copy(alpha = 0.16f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) "تم نسخ الإجابة إلى الحافظة." else "Answer copied to clipboard.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF047857)
+                    )
+                    TextButton(onClick = { copiedNotice = false }) {
+                        Text(if (isAr) "حسناً" else "OK")
+                    }
+                }
+            }
+        }
+
         AnimatedVisibility(visible = errorMessage != null || voiceNotice != null) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -342,7 +549,7 @@ fun NoorixAiScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 4.dp)
         ) {
-            items(islamicSuggestedPrompts) { suggestion ->
+            items(aiSuggestedPrompts) { suggestion ->
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
@@ -351,7 +558,7 @@ fun NoorixAiScreen(
                         .clip(RoundedCornerShape(50))
                         .clickable(enabled = !isLoading) {
                             val q = if (isAr) suggestion.queryAr else suggestion.queryEn
-                            onSendMessage(q)
+                            onSendMessage(q, null)
                         }
                 ) {
                     Text(
@@ -377,11 +584,11 @@ fun NoorixAiScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     GlassCard(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
                         modifier = Modifier.padding(12.dp)
                     ) {
                         Text(
-                            text = if (isAr) "السلام عليكم! أنا Noorix AI" else "As-Salamu Alaykum! I am Noorix AI",
+                            text = if (isAr) "اسأل Noorix AI مباشرة" else "Ask Noorix AI Directly",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -389,9 +596,9 @@ fun NoorixAiScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = if (isAr) {
-                                "يمكنني مساعدتك في فهم الآيات، شرح الصلاة والوضوء، معاني الأذكار اليومية، أو إعداد جدول لحفظ القرآن الكريم."
+                                "اطرح سؤالاً دينياً أو علمياً أو تقنياً أو أرفق صورة لتحليلها، مع متابعة الأسئلة اللاحقة في نفس السياق."
                             } else {
-                                "Ask me about Quranic verse explanations, Wudu & Salah guidance, daily Adhkar meanings, or building a Quran memorization plan."
+                                "Ask Islamic, general, educational, or tech questions, attach an image to analyze, and follow up in multi-turn context."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -415,6 +622,24 @@ fun NoorixAiScreen(
                                     msg.text.take(450),
                                     if (isAr) "Arabic" else "English"
                                 )
+                            },
+                            onCopy = {
+                                clipboard.setText(AnnotatedString(msg.text))
+                                copiedNotice = true
+                            },
+                            onShare = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, msg.text)
+                                }
+                                runCatching {
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            sendIntent,
+                                            if (isAr) "مشاركة إجابة Noorix AI" else "Share Noorix AI Answer"
+                                        )
+                                    )
+                                }
                             }
                         )
                     }
@@ -425,16 +650,56 @@ fun NoorixAiScreen(
                                     id = "streaming",
                                     role = AiRole.ASSISTANT,
                                     text = streamingText.ifBlank {
-                                        if (isAr) "جاري التفكير وكتابة الإجابة..." else "Thinking and preparing answer..."
+                                        if (isAr) "جاري المعالجة..." else "Thinking..."
                                     },
                                     timestampMillis = System.currentTimeMillis(),
                                     hasVerifiedSourceNote = false
                                 ),
                                 isAr = isAr,
                                 isStreaming = true,
-                                onSpeak = {}
+                                onSpeak = {},
+                                onCopy = {},
+                                onShare = {}
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Attached Photo Preview Chip
+        attachedBitmap?.let { bmp ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .testTag("ai_attached_image_chip")
+            ) {
+                Row(
+                    modifier = Modifier.padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = if (isAr) "صورة مرفقة" else "Attached image",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isAr) "صورة مرفقة جاهزة للتحليل" else "Image attached for Gemini analysis",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(onClick = { attachedBitmap = null }) {
+                        Icon(Icons.Default.Close, contentDescription = if (isAr) "إزالة الصورة" else "Remove image")
                     }
                 }
             }
@@ -453,9 +718,31 @@ fun NoorixAiScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f))
+                        .testTag("ai_attach_image_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AddPhotoAlternate,
+                        contentDescription = if (isAr) "إرفاق صورة" else "Attach Photo",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(4.dp))
+
                 IconButton(
                     onClick = {
                         val granted = ContextCompat.checkSelfPermission(
@@ -478,14 +765,14 @@ fun NoorixAiScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
                 OutlinedTextField(
                     value = promptInput,
                     onValueChange = { if (it.length <= SecurityGuard.MAX_AI_PROMPT_LENGTH) promptInput = it },
                     placeholder = {
                         Text(
-                            text = if (isAr) "اكتب سؤالك هنا..." else "Ask an Islamic question...",
+                            text = if (isAr) "اكتب سؤالك هنا..." else "Ask anything...",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -501,22 +788,25 @@ fun NoorixAiScreen(
                     )
                 )
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
+                val canSend = (promptInput.isNotBlank() || attachedBitmap != null) && !isLoading
                 IconButton(
                     onClick = {
                         val toSend = promptInput.trim()
-                        if (toSend.isNotEmpty() && !isLoading) {
+                        val imageToSend = attachedBitmap
+                        if ((toSend.isNotEmpty() || imageToSend != null) && !isLoading) {
                             promptInput = ""
-                            onSendMessage(toSend)
+                            attachedBitmap = null
+                            onSendMessage(toSend, imageToSend)
                         }
                     },
-                    enabled = promptInput.isNotBlank() && !isLoading,
+                    enabled = canSend,
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(
-                            if (promptInput.isNotBlank() && !isLoading) {
+                            if (canSend) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.surfaceVariant
@@ -534,7 +824,7 @@ fun NoorixAiScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
                             contentDescription = if (isAr) "إرسال" else "Send",
-                            tint = if (promptInput.isNotBlank()) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -548,7 +838,9 @@ private fun AiChatBubble(
     message: AiChatMessage,
     isAr: Boolean,
     isStreaming: Boolean = false,
-    onSpeak: () -> Unit
+    onSpeak: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit
 ) {
     val isUser = message.role == AiRole.USER
     Row(
@@ -572,6 +864,31 @@ private fun AiChatBubble(
             modifier = Modifier.fillMaxWidth(0.90f)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
+                if (isUser && message.hasImageAttachment) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isAr) "صورة مرفقة" else "Photo attached",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = message.text,
                     style = MaterialTheme.typography.bodyMedium,
@@ -585,17 +902,49 @@ private fun AiChatBubble(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isAr) "شرح ذكاء اصطناعي • تحقق من المصادر" else "AI Explanation • Verify sources",
+                            text = if (isAr) "Noorix AI • تحقّق من المصادر" else "Noorix AI • Verify sources",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = onSpeak, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                imageVector = Icons.Default.VolumeUp,
-                                contentDescription = if (isAr) "استماع" else "Listen",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onCopy,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("ai_copy_btn_${message.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = if (isAr) "نسخ الإجابة" else "Copy Answer",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onShare,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("ai_share_btn_${message.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = if (isAr) "مشاركة" else "Share Answer",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onSpeak,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VolumeUp,
+                                    contentDescription = if (isAr) "استماع" else "Listen",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -3,10 +3,10 @@
   "releaseName": "Noorix Official Release v2.0",
   "versionCode": 2,
   "applicationId": "com.aistudio.noorix.vxmzpk",
-  "publishedAtIso": "2026-11-27T14:20:00Z",
-  "sha256": "3e6c6f2f7f47f2ba80f438284cd7bc25d653d8310b1ca311638f4ec1f2cde33d",
+  "publishedAtIso": "2026-11-28T08:38:00Z",
+  "sha256": "23ab3ba8da3a1153bc234ad687a02259b4e54e36ed14ad4dfbcf7f42a07c271d",
   "fileName": "Noorix_Download_App-v2.0.apk",
-  "sizeBytes": 24847873,
+  "sizeBytes": 25776118,
   "downloadUrl": "./apk/Noorix_Download_App-v2.0.apk",
-  "releaseNotes": "تحديث NOORIX v2.0 الرئيسي من Vexora Studio: مساعد Noorix AI الإسلامي، المهام الإسلامية اليومية وإحصائياتها، حفظ القرآن الكريم والتسميع الصوتي الخاص، ٥ ألعاب قرآنية تعليمية ثنائية الأبعاد، وشاشة الأمان والخصوصية مع الحفاظ على جميع ميزات الأوفلاين والصلوات والأذان والقرآن."
+  "releaseNotes": "تحديث NOORIX v2.0 المنظّم من Vexora Studio: شريط تنقل سفلي خماسي (الرئيسية، العبادة، التعلم، Noorix AI، الإعدادات)، شاشات مخصصة للوضوء والصلاة والحفظ وإخفاء الكلمات والتسميع الصوتي والألعاب ثنائية الأبعاد، المهام الإسلامية اليومية، وشاشة بداية متحركة مع الحفاظ على جميع ميزات الأوفلاين والأذان والقرآن."
 }
