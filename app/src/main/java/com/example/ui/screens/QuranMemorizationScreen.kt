@@ -107,6 +107,9 @@ fun QuranMemorizationScreen(
     onSubmitSelfAssessment: (Int) -> Unit,
     onOpenHideWordsScreen: (() -> Unit)? = null,
     onOpenVoiceRecitationScreen: (() -> Unit)? = null,
+    onOpenAiCoachScreen: (() -> Unit)? = null,
+    onOpenExamsScreen: (() -> Unit)? = null,
+    onOpenMistakeHistoryScreen: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -130,6 +133,42 @@ fun QuranMemorizationScreen(
                 isAr = isAr,
                 onBack = onBack
             )
+        }
+
+        if (onOpenAiCoachScreen != null && onOpenExamsScreen != null) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onOpenAiCoachScreen,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("memo_open_ai_coach_btn")
+                    ) {
+                        Text(if (isAr) "المدرب الذكي v5" else "AI Coach v5", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenExamsScreen,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("memo_open_exams_btn")
+                    ) {
+                        Text(if (isAr) "الاختبارات" else "Exams", maxLines = 1)
+                    }
+                    if (onOpenMistakeHistoryScreen != null) {
+                        OutlinedButton(
+                            onClick = onOpenMistakeHistoryScreen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("memo_open_mistakes_btn")
+                        ) {
+                            Text(if (isAr) "الأخطاء" else "Mistakes", maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
 
         if (onOpenHideWordsScreen != null && onOpenVoiceRecitationScreen != null) {

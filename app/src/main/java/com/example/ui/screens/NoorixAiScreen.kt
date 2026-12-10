@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
@@ -90,6 +91,7 @@ import com.example.data.repository.AiChatMessage
 import com.example.data.repository.AiChatSession
 import com.example.data.repository.AiResponseMode
 import com.example.data.repository.AiRole
+import com.example.data.repository.AiTelemetryState
 import com.example.security.SecurityGuard
 import com.example.ui.components.GlassCard
 import kotlinx.coroutines.launch
@@ -135,10 +137,14 @@ fun NoorixAiScreen(
     sessions: List<AiChatSession> = emptyList(),
     activeSessionId: String = "",
     responseMode: AiResponseMode = AiResponseMode.AUTO,
+    selectedModel: String = NoorixAiAssistant.DEFAULT_MODEL,
+    aiTelemetry: AiTelemetryState = AiTelemetryState(),
     onNewSession: () -> Unit = {},
     onSelectSession: (String) -> Unit = {},
     onDeleteSession: (String) -> Unit = {},
+    onRenameSession: (String, String) -> Unit = { _, _ -> },
     onSelectResponseMode: (AiResponseMode) -> Unit = {},
+    onSelectModel: (String) -> Unit = {},
     onSendMessage: (String, Bitmap?) -> Unit,
     onClearChat: () -> Unit,
     onDismissError: () -> Unit,
@@ -160,6 +166,9 @@ fun NoorixAiScreen(
     var copiedNotice by remember { mutableStateOf(false) }
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showSessionsDialog by remember { mutableStateOf(false) }
+    var renameTargetSession by remember { mutableStateOf<AiChatSession?>(null) }
+    var searchActive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -286,6 +295,13 @@ fun NoorixAiScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    IconButton(onClick = { renameTargetSession = session }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = if (isAr) "إعادة التسمية" else "Rename Session",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     IconButton(onClick = { onDeleteSession(session.id) }) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
@@ -303,6 +319,18 @@ fun NoorixAiScreen(
                 TextButton(onClick = { showSessionsDialog = false }) {
                     Text(if (isAr) "إغلاق" else "Close")
                 }
+            }
+        )
+    }
+
+    renameTargetSession?.let { target ->
+        AiRenameSessionDialog(
+            isAr = isAr,
+            initialTitle = target.title,
+            onDismiss = { renameTargetSession = null },
+            onConfirm = { newTitle ->
+                onRenameSession(target.id, newTitle)
+                renameTargetSession = null
             }
         )
     }
@@ -344,11 +372,16 @@ fun NoorixAiScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
+                        val modelDisplay = if (selectedModel == NoorixAiAssistant.FAST_LITE_MODEL) {
+                            "Gemini 3.5 Lite"
+                        } else {
+                            "Gemini 3.8 Flash"
+                        }
                         Text(
                             text = if (isAr) {
-                                "Gemini 3.8 Flash • الحصة المتبقية: $remainingQuota/د"
+                                "$modelDisplay • الحصة المتبقية: $remainingQuota/د"
                             } else {
-                                "Gemini 3.8 Flash • Quota: $remainingQuota/min"
+                                "$modelDisplay • Quota: $remainingQuota/min"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -402,6 +435,20 @@ fun NoorixAiScreen(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            AiV4ModelAndTelemetryBar(
+                isAr = isAr,
+                selectedModel = selectedModel,
+                telemetry = aiTelemetry,
+                searchActive = searchActive,
+                onToggleSearch = {
+                    searchActive = !searchActive
+                    if (!searchActive) searchQuery = ""
+                },
+                onSelectModel = onSelectModel
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Response Mode Chips (Auto / Concise / Detailed)
             LazyRow(
@@ -576,9 +623,26 @@ fun NoorixAiScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
+        AnimatedVisibility(visible = searchActive) {
+            AiInChatSearchField(
+                isAr = isAr,
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onCloseSearch = {
+                    searchActive = false
+                    searchQuery = ""
+                }
+            )
+        }
+
+        val displayedMessages = remember(messages, searchQuery) {
+            val clean = searchQuery.trim().lowercase()
+            if (clean.isBlank()) messages else messages.filter { it.text.lowercase().contains(clean) }
+        }
+
         // Messages Area
         Box(modifier = Modifier.weight(1f)) {
-            if (messages.isEmpty() && streamingText.isEmpty()) {
+            if (displayedMessages.isEmpty() && streamingText.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -588,7 +652,11 @@ fun NoorixAiScreen(
                         modifier = Modifier.padding(12.dp)
                     ) {
                         Text(
-                            text = if (isAr) "اسأل Noorix AI مباشرة" else "Ask Noorix AI Directly",
+                            text = if (searchQuery.isNotBlank()) {
+                                if (isAr) "لا توجد نتائج مطابقة داخل المحادثة" else "No matching messages found"
+                            } else {
+                                if (isAr) "اسأل Noorix AI مباشرة" else "Ask Noorix AI Directly"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -612,7 +680,7 @@ fun NoorixAiScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
-                    items(messages, key = { it.id }) { msg ->
+                    items(displayedMessages, key = { it.id }) { msg ->
                         AiChatBubble(
                             message = msg,
                             isAr = isAr,

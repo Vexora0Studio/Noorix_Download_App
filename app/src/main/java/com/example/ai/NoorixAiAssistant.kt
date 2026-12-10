@@ -26,25 +26,32 @@ class NoorixAiAssistant {
 
     private val rateLimiter = SlidingWindowRateLimiter(maxRequests = 12, windowMillis = 60_000L)
 
-    private val model by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            systemInstruction = content {
-                text(
-                    """
-                    You are Noorix AI, an intelligent, accurate, helpful assistant inside the Noorix app by Vexora Studio.
-                    You help users with general knowledge, Islamic and religious questions, educational topics, study help, and technical questions.
-                    Rules you MUST follow strictly:
-                    1. Respond directly in the exact language of the user's prompt (Arabic or English).
-                    2. NEVER open with empty welcoming or filler phrases such as "يسعدني مساعدتك", "أهلاً بك، بخصوص سؤالك", "مرحباً! سأجيبك عن...", "Certainly! I'd be happy to help", or "Great question!". Start immediately with the substance of the answer.
-                    3. Maintain complete context across multi-turn follow-up questions using the provided chat history without asking the user to repeat themselves.
-                    4. For Islamic/religious topics: NEVER fabricate, guess, or invent Quranic verses or Hadith. Cite verified Surah/Ayah numbers or authentic Hadith books only when certain; otherwise state clearly that you are summarizing the meaning. Do not issue authoritative personal fatwas—suggest consulting qualified local scholars for complex personal rulings.
-                    5. For educational, technical, and image-based questions: inspect any attached image carefully, explain clearly step-by-step, and verify reasoning.
-                    6. Format answers cleanly for mobile readability using short paragraphs or bullet points when appropriate, adapting length to the requested style (Auto / Concise / Detailed).
-                    """.trimIndent()
+    private val modelCache = mutableMapOf<String, com.google.firebase.ai.GenerativeModel>()
+
+    private fun getModel(modelName: String): com.google.firebase.ai.GenerativeModel {
+        val safeModel = if (modelName in SUPPORTED_MODELS) modelName else DEFAULT_MODEL
+        return synchronized(modelCache) {
+            modelCache.getOrPut(safeModel) {
+                Firebase.ai.generativeModel(
+                    modelName = safeModel,
+                    systemInstruction = content {
+                        text(
+                            """
+                            You are Noorix AI, an intelligent, accurate, helpful assistant inside the Noorix app by Vexora Studio.
+                            You help users with general knowledge, Islamic and religious questions, educational topics, study help, and technical questions.
+                            Rules you MUST follow strictly:
+                            1. Respond directly in the exact language of the user's prompt (Arabic or English).
+                            2. NEVER open with empty welcoming or filler phrases such as "يسعدني مساعدتك", "أهلاً بك، بخصوص سؤالك", "مرحباً! سأجيبك عن...", "Certainly! I'd be happy to help", or "Great question!". Start immediately with the substance of the answer.
+                            3. Maintain complete context across multi-turn follow-up questions using the provided chat history without asking the user to repeat themselves.
+                            4. For Islamic/religious topics: NEVER fabricate, guess, or invent Quranic verses or Hadith. Cite verified Surah/Ayah numbers or authentic Hadith books only when certain; otherwise state clearly that you are summarizing the meaning. Do not issue authoritative personal fatwas—suggest consulting qualified local scholars for complex personal rulings.
+                            5. For educational, technical, and image-based questions: inspect any attached image carefully, explain clearly step-by-step, and verify reasoning.
+                            6. Format answers cleanly for mobile readability using short paragraphs or bullet points when appropriate, adapting length to the requested style (Auto / Concise / Detailed).
+                            """.trimIndent()
+                        )
+                    }
                 )
             }
-        )
+        }
     }
 
     fun remainingQuotaInMinute(): Int = rateLimiter.remainingRequests()
@@ -55,23 +62,25 @@ class NoorixAiAssistant {
         isOnline: Boolean,
         isArabic: Boolean,
         responseMode: AiResponseMode = AiResponseMode.AUTO,
+        modelName: String = DEFAULT_MODEL,
         attachedImage: Bitmap? = null,
+        onTelemetry: ((latencyMs: Long, success: Boolean, errorSummary: String?) -> Unit)? = null,
         onChunk: (String) -> Unit
     ): Result<String> {
+        val startMs = System.currentTimeMillis()
         if (!isOnline) {
-            return Result.failure(
-                IllegalStateException(
-                    if (isArabic) {
-                        "مساعد Noorix AI غير متصل حالياً. يتطلب الذكاء الاصطناعي اتصالاً نشطاً بالإنترنت (الأدوات اليومية والقرآن المحمل ما زالت متاحة أوفلاين)."
-                    } else {
-                        "Noorix AI is offline. An active internet connection is required for AI answers (downloaded Quran & local features still work offline)."
-                    }
-                )
-            )
+            val msg = if (isArabic) {
+                "مساعد Noorix AI غير متصل حالياً. يتطلب الذكاء الاصطناعي اتصالاً نشطاً بالإنترنت (الأدوات اليومية والقرآن المحمل ما زالت متاحة أوفلاين)."
+            } else {
+                "Noorix AI is offline. An active internet connection is required for AI answers (downloaded Quran & local features still work offline)."
+            }
+            onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, "offline")
+            return Result.failure(IllegalStateException(msg))
         }
 
         val sanitized = SecurityGuard.sanitizeUserInput(prompt, SecurityGuard.MAX_AI_PROMPT_LENGTH)
         if (sanitized.isRejected) {
+            onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, "rejected_input")
             return Result.failure(
                 IllegalArgumentException(if (isArabic) sanitized.rejectionReasonAr else sanitized.rejectionReasonEn)
             )
@@ -79,6 +88,7 @@ class NoorixAiAssistant {
 
         val decision = rateLimiter.tryAcquire()
         if (!decision.allowed) {
+            onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, "rate_limited")
             return Result.failure(
                 IllegalStateException(
                     if (isArabic) {
@@ -121,7 +131,7 @@ class NoorixAiAssistant {
                 text("${sanitized.cleanText}$styleHint")
             }
 
-            val chat = model.startChat(history = chatHistory)
+            val chat = getModel(modelName).startChat(history = chatHistory)
             val responseBuilder = StringBuilder()
             withTimeout(60_000L) {
                 chat.sendMessageStream(userContent).collect { chunk ->
@@ -132,8 +142,10 @@ class NoorixAiAssistant {
                     }
                 }
             }
+            val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
             val finalOutput = responseBuilder.toString().trim()
             if (finalOutput.isEmpty()) {
+                onTelemetry?.invoke(elapsedMs, false, "empty_response")
                 Result.failure(
                     IllegalStateException(
                         if (isArabic) "لم يتم استلام رد من المساعد. يرجى إعادة المحاولة."
@@ -141,11 +153,13 @@ class NoorixAiAssistant {
                     )
                 )
             } else {
+                onTelemetry?.invoke(elapsedMs, true, null)
                 Result.success(finalOutput)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: TimeoutCancellationException) {
+            onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, "timeout")
             Result.failure(
                 IllegalStateException(
                     if (isArabic) "انتهت مهلة الاتصال بمساعد Noorix AI (٦٠ ثانية). حاول بسؤال أقصر."
@@ -153,11 +167,16 @@ class NoorixAiAssistant {
                 )
             )
         } catch (t: Throwable) {
-            Result.failure(IllegalStateException(SecurityGuard.sanitizeThrowableMessage(t, isArabic)))
+            val cleanErr = SecurityGuard.sanitizeThrowableMessage(t, isArabic)
+            onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, t.javaClass.simpleName)
+            Result.failure(IllegalStateException(cleanErr))
         }
     }
 
     companion object {
+        const val DEFAULT_MODEL = "gemini-3.8-flash"
+        const val FAST_LITE_MODEL = "gemini-3.5-flash-lite"
+        val SUPPORTED_MODELS = setOf(DEFAULT_MODEL, FAST_LITE_MODEL)
         suspend fun decodeAndDownscaleBitmap(
             context: Context,
             uri: Uri,

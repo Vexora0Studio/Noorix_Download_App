@@ -181,6 +181,10 @@ enum class AdhkarCategory(val key: String, val titleEn: String, val titleAr: Str
     EVENING("evening", "Evening", "المساء"),
     AFTER_PRAYER("after_prayer", "After Prayer", "بعد الصلاة"),
     SLEEP_WAKE("sleep_wake", "Sleep & Wake", "النوم والاستيقاظ"),
+    TRAVEL("travel", "Travel", "السفر"),
+    FOOD("food", "Food & Home", "الطعام والمنزل"),
+    PRAYER_MISC("prayer_misc", "Prayer & Mosque", "الصلاة والمسجد"),
+    GENERAL("general", "Comprehensive Dua", "أدعية جامعة"),
     FAVORITES("favorites", "Favorites", "المفضلة")
 }
 
@@ -246,7 +250,9 @@ data class UserPreferences(
     val tasbeehTarget: Int = 33,
     val selectedTasbeehIndex: Int = 0,
     val lastSyncedEpochMillis: Long = 0L,
-    val githubReleaseRepo: String = "vexora0studio/Noorix_Download_App"
+    val githubReleaseRepo: String = "vexora0studio/Noorix_Download_App",
+    val dstOffsetHours: Int = 0,
+    val nightComfortReader: Boolean = false
 )
 
 enum class DownloadTaskStatus {

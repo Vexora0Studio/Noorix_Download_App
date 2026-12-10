@@ -1,0 +1,450 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             (
+               request.auth.token.email == 'omarmotaz.develepor@gmail.com' ||
+               exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+             );
+    }
+
+    function isNotBanned() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.banned != true;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.preferredLanguage in ['ar', 'en'] &&
+             data.role in ['user', 'moderator', 'admin'] &&
+             data.khatmahPct is int && data.khatmahPct >= 0 && data.khatmahPct <= 100 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             (!('activeGoal' in data) || (data.activeGoal is string && data.activeGoal.size() <= 200)) &&
+             data.banned is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookmark(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.kind in ['quran', 'hadith', 'library'] &&
+             data.refId is string && data.refId.size() >= 1 && data.refId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.snippet is string && data.snippet.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSadaqah(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000 &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLifeLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             data.prayersCompletedCount is int && data.prayersCompletedCount >= 0 && data.prayersCompletedCount <= 5 &&
+             data.adhkarCompletedCount is int && data.adhkarCompletedCount >= 0 && data.adhkarCompletedCount <= 200 &&
+             data.quranPagesRead is int && data.quranPagesRead >= 0 && data.quranPagesRead <= 604 &&
+             data.fastingObserved is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminGrant(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiConfig(data) {
+      return data.defaultModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
+             data.maxRequestsPerMinute is int && data.maxRequestsPerMinute >= 1 && data.maxRequestsPerMinute <= 60 &&
+             data.communityEnabled is bool &&
+             data.maintenanceMode is bool &&
+             (!('bannerMessageAr' in data) || (data.bannerMessageAr is string && data.bannerMessageAr.size() <= 300)) &&
+             (!('bannerMessageEn' in data) || (data.bannerMessageEn is string && data.bannerMessageEn.size() <= 300)) &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppRelease(data) {
+      return data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 24 &&
+             data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 100000 &&
+             data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 160 &&
+             data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 160 &&
+             data.notesAr is string && data.notesAr.size() >= 1 && data.notesAr.size() <= 2000 &&
+             data.notesEn is string && data.notesEn.size() >= 1 && data.notesEn.size() <= 2000 &&
+             (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 500)) &&
+             data.isMandatory is bool &&
+             data.publishedBy is string && data.publishedBy.size() >= 1 && data.publishedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.category in ['reflection', 'hadith', 'dua', 'question', 'achievement'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 1500 &&
+             data.status in ['approved', 'hidden', 'flagged'] &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityComment(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             data.status in ['approved', 'hidden'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContentReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.targetPostId is string && isValidId(data.targetPostId) &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 400 &&
+             data.status in ['open', 'reviewed', 'resolved', 'dismissed'] &&
+             (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+             data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 60 &&
+             data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400 &&
+             (!('latencyMs' in data) || (data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 300000)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'user' &&
+                       incoming().banned == false &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'role', 'khatmahPct', 'totalXp', 'streakDays', 'banned', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredLanguage', 'role', 'khatmahPct', 'totalXp', 'streakDays', 'activeGoal', 'banned', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'banned', 'displayName', 'activeGoal', 'updatedAt'])) ||
+                         (
+                           isOwner(userId) &&
+                           incoming().role == existing().role &&
+                           incoming().banned == existing().banned &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'preferredLanguage', 'khatmahPct', 'totalXp', 'streakDays', 'activeGoal', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'kind', 'refId', 'title', 'snippet', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'kind', 'refId', 'title', 'snippet', 'createdAt', 'updatedAt']) &&
+                         isValidBookmark(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidBookmark(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'refId', 'title', 'snippet', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId);
+      }
+
+      match /sadaqah/{entryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'amount', 'currency', 'category', 'dateKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'amount', 'currency', 'category', 'note', 'dateKey', 'createdAt', 'updatedAt']) &&
+                         isValidSadaqah(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(entryId) &&
+                         isValidSadaqah(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'currency', 'category', 'note', 'dateKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+      }
+
+      match /life_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'prayersCompletedCount', 'adhkarCompletedCount', 'quranPagesRead', 'fastingObserved', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'prayersCompletedCount', 'adhkarCompletedCount', 'quranPagesRead', 'fastingObserved', 'createdAt', 'updatedAt']) &&
+                         isValidLifeLog(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(logId) &&
+                         isValidLifeLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'prayersCompletedCount', 'adhkarCompletedCount', 'quranPagesRead', 'fastingObserved', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().uid == adminUid &&
+                       incoming().keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'grantedBy', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidAdminGrant(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       isValidAdminGrant(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'grantedBy', 'note', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       configId == 'ai_settings' &&
+                       incoming().keys().hasAll(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       isValidAiConfig(incoming());
+      allow update: if isAdmin() &&
+                       configId == 'ai_settings' &&
+                       isValidAiConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /app_releases/{releaseId} {
+      allow get: if isSignedIn() && isValidId(releaseId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(releaseId) &&
+                       incoming().keys().hasAll(['versionName', 'versionCode', 'titleAr', 'titleEn', 'notesAr', 'notesEn', 'isMandatory', 'publishedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['versionName', 'versionCode', 'titleAr', 'titleEn', 'notesAr', 'notesEn', 'downloadUrl', 'isMandatory', 'publishedBy', 'createdAt', 'updatedAt']) &&
+                       isValidAppRelease(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(releaseId) &&
+                       isValidAppRelease(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['versionName', 'versionCode', 'titleAr', 'titleEn', 'notesAr', 'notesEn', 'downloadUrl', 'isMandatory', 'publishedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(releaseId);
+    }
+
+    match /community_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().status == 'approved' || existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'approved' || resource.data.authorId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().status == 'approved' &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'category', 'title', 'body', 'status', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'category', 'title', 'body', 'status', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       isNotBanned();
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'title', 'body', 'category', 'updatedAt'])) ||
+                         (
+                           existing().authorId == request.auth.uid &&
+                           incoming().status == existing().status &&
+                           incoming().likesCount == existing().likesCount &&
+                           incoming().commentsCount == existing().commentsCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'updatedAt'])
+                         ) ||
+                         (
+                           isNotBanned() &&
+                           existing().status == 'approved' &&
+                           incoming().status == existing().status &&
+                           incoming().commentsCount == existing().commentsCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                           (
+                             (incoming().likesCount == existing().likesCount + 1 &&
+                              !exists(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid)) &&
+                              existsAfter(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid))) ||
+                             (incoming().likesCount == existing().likesCount - 1 &&
+                              exists(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid)) &&
+                              !existsAfter(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid)))
+                           )
+                         ) ||
+                         (
+                           isNotBanned() &&
+                           existing().status == 'approved' &&
+                           incoming().status == existing().status &&
+                           incoming().likesCount == existing().likesCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                           incoming().commentsCount == existing().commentsCount + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /likes/{likeUserId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likeUserId);
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(likeUserId) &&
+                         request.auth.uid == likeUserId &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(likeUserId) && (request.auth.uid == likeUserId || isAdmin());
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId) && (existing().status == 'approved' || existing().authorId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.status == 'approved' || resource.data.authorId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         isValidCommunityComment(incoming()) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().status == 'approved' &&
+                         incoming().keys().hasAll(['authorId', 'authorName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['authorId', 'authorName', 'body', 'status', 'createdAt', 'updatedAt']) &&
+                         isNotBanned() &&
+                         exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow update: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         isValidCommunityComment(incoming()) &&
+                         incoming().authorId == existing().authorId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'body', 'updatedAt'])) ||
+                           (existing().authorId == request.auth.uid && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'updatedAt']))
+                         );
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /content_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidContentReport(incoming()) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['reporterId', 'targetPostId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetPostId', 'reason', 'status', 'resolutionNote', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/community_posts/$(incoming().targetPostId));
+      allow update: if isAdmin() &&
+                       isValidId(reportId) &&
+                       isValidContentReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().targetPostId == existing().targetPostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().keys().hasAll(['actorId', 'eventType', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorId', 'eventType', 'summary', 'latencyMs', 'createdAt']) &&
+                       (
+                         isAdmin() ||
+                         incoming().eventType in ['ai_request', 'report_submitted', 'user_signin', 'profile_sync']
+                       );
+      allow update, delete: if false;
+    }
+  }
+}

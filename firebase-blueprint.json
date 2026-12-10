@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Noorix user profile and synced Islamic worship progress summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Verified account email." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en"] },
+        "role": { "type": "string", "enum": ["user", "moderator", "admin"] },
+        "khatmahPct": { "type": "integer", "description": "Quran Khatmah completion percentage (0..100)." },
+        "totalXp": { "type": "integer", "description": "Educational games & academy XP." },
+        "streakDays": { "type": "integer", "description": "Daily tasks commitment streak." },
+        "activeGoal": { "type": "string", "description": "Personal daily worship goal." },
+        "banned": { "type": "boolean", "description": "Moderation suspension flag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp on write." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "role", "khatmahPct", "totalXp", "streakDays", "banned", "createdAt", "updatedAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Cloud-synced Quran, Hadith, or Library bookmark scoped to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["quran", "hadith", "library"] },
+        "refId": { "type": "string" },
+        "title": { "type": "string" },
+        "snippet": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "refId", "title", "snippet", "createdAt", "updatedAt"]
+    },
+    "SadaqahRecord": {
+      "title": "SadaqahRecord",
+      "description": "Private user Sadaqah and charity tracking log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "category": { "type": "string" },
+        "note": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "currency", "category", "dateKey", "createdAt", "updatedAt"]
+    },
+    "DailyLifeLog": {
+      "title": "DailyLifeLog",
+      "description": "Daily Islamic Life Dashboard summary record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "prayersCompletedCount": { "type": "integer" },
+        "adhkarCompletedCount": { "type": "integer" },
+        "quranPagesRead": { "type": "integer" },
+        "fastingObserved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "prayersCompletedCount", "adhkarCompletedCount", "quranPagesRead", "fastingObserved", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Delegated administrator entry managed via Admin Control Panel.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt", "updatedAt"]
+    },
+    "AiSystemConfig": {
+      "title": "AiSystemConfig",
+      "description": "Global Noorix AI and platform feature configuration.",
+      "type": "object",
+      "properties": {
+        "defaultModel": { "type": "string", "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite"] },
+        "maxRequestsPerMinute": { "type": "integer" },
+        "communityEnabled": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "bannerMessageAr": { "type": "string" },
+        "bannerMessageEn": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultModel", "maxRequestsPerMinute", "communityEnabled", "maintenanceMode", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "AppReleaseEntry": {
+      "title": "AppReleaseEntry",
+      "description": "Official release announcement metadata published by Noorix Admin.",
+      "type": "object",
+      "properties": {
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "notesAr": { "type": "string" },
+        "notesEn": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "isMandatory": { "type": "boolean" },
+        "publishedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionName", "versionCode", "titleAr", "titleEn", "notesAr", "notesEn", "isMandatory", "publishedBy", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Community reflection, benefit, dua request, or discussion post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["reflection", "hadith", "dua", "question", "achievement"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "type": "string", "enum": ["approved", "hidden", "flagged"] },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "category", "title", "body", "status", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "CommunityLike": {
+      "title": "CommunityLike",
+      "description": "Per-user atomic like marker on a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Moderated comment on a community post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "type": "string", "enum": ["approved", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "body", "status", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Moderation report filed by a signed-in user against a community post.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetPostId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "resolutionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetPostId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable telemetry and security/admin audit record.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "summary": { "type": "string" },
+        "latencyMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "eventType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and synced Noorix progress (private to owner and admins)."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "User-scoped Quran, Hadith, and Library bookmarks."
+    },
+    "/users/{userId}/sadaqah/{entryId}": {
+      "schema": { "$ref": "#/entities/SadaqahRecord" },
+      "description": "Private Sadaqah log entries owned by the user."
+    },
+    "/users/{userId}/life_logs/{logId}": {
+      "schema": { "$ref": "#/entities/DailyLifeLog" },
+      "description": "Daily Islamic Life progress snapshots owned by the user."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Delegated admin UID grants."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AiSystemConfig" },
+      "description": "System AI and feature flag documents (e.g. ai_settings)."
+    },
+    "/app_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppReleaseEntry" },
+      "description": "Release announcements managed by admins."
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Noorix Community posts."
+    },
+    "/community_posts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/CommunityLike" },
+      "description": "Atomic per-user likes on community posts."
+    },
+    "/community_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CommunityComment" },
+      "description": "Comments on community posts."
+    },
+    "/content_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Abuse/content reports submitted by users for admin moderation."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only telemetry and security audit trail."
+    }
+  }
+}

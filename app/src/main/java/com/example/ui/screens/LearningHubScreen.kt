@@ -17,13 +17,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,7 +65,16 @@ fun LearningHubScreen(
     onOpenHideWords: () -> Unit,
     onOpenVoiceRecitation: () -> Unit,
     onOpenQuranGames: () -> Unit,
-    onOpenNoorixCenter: () -> Unit = {}
+    onOpenNoorixCenter: () -> Unit = {},
+    onOpenHadithSunnah: () -> Unit = {},
+    onOpenIslamicLibrary: () -> Unit = {},
+    onOpenIslamicAcademy: () -> Unit = {},
+    onOpenQuranCoach: () -> Unit = {},
+    onOpenQuranExams: () -> Unit = {},
+    onOpenVoiceQuranSearch: () -> Unit = {},
+    onOpenQuranGoals: () -> Unit = {},
+    onOpenMistakeHistory: () -> Unit = {},
+    onOpenTajweedCoach: () -> Unit = {}
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
 
@@ -209,9 +227,9 @@ fun LearningHubScreen(
                 icon = Icons.Filled.Extension,
                 title = if (isAr) "ألعاب القرآن والتحديات الإسلامية" else "Quran & Islamic 2D Games",
                 subtitle = if (isAr) {
-                    "٦ ألعاب تفاعلية × ٥ مستويات صعوبة وحفظ فوري • أعلى نتيجة: $highestGameScore"
+                    "١٠ ألعاب تفاعلية × ٥ مستويات صعوبة وحفظ فوري • أعلى نتيجة: $highestGameScore"
                 } else {
-                    "6 interactive games × 5 difficulty levels + auto-save • Best: $highestGameScore"
+                    "10 interactive games × 5 difficulty levels + auto-save • Best: $highestGameScore"
                 },
                 badge = if (isAr) "٥ مستويات" else "5 Levels",
                 accent = Color(0xFFD97706),
@@ -234,6 +252,159 @@ fun LearningHubScreen(
                 accent = Color(0xFF0284C7),
                 testTag = "learning_card_noorix_center",
                 onClick = onOpenNoorixCenter
+            )
+        }
+
+        // 8. Hadith & Sunnah Center (v4.0) - strictly after index 7
+        item {
+            LearningDestinationCard(
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                title = if (isAr) "الأحاديث النبوية والكتب الستة" else "Hadith & Six Books Center",
+                subtitle = if (isAr) {
+                    "حديث اليوم، الكتب الستة الموثقة، درجة الحديث والشرح"
+                } else {
+                    "Hadith of the Day, Al-Kutub as-Sittah, grading & Sharh commentary"
+                },
+                badge = if (isAr) "٦ كتب" else "6 Books",
+                accent = Color(0xFF059669),
+                testTag = "learning_card_hadith_sunnah",
+                onClick = onOpenHadithSunnah
+            )
+        }
+
+        // 9. Islamic Library (v4.0)
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.AutoStories,
+                title = if (isAr) "المكتبة الإسلامية الموثقة" else "Authentic Islamic Library",
+                subtitle = if (isAr) {
+                    "١٠ أقسام: السيرة، الأنبياء، الصحابة، الفقه، العقيدة، التفسير والأخلاق"
+                } else {
+                    "10 categories: Seerah, Prophets, Sahabah, Fiqh, Aqeedah & Ethics"
+                },
+                badge = if (isAr) "١٠ أقسام" else "10 Topics",
+                accent = Color(0xFF2563EB),
+                testTag = "learning_card_islamic_library",
+                onClick = onOpenIslamicLibrary
+            )
+        }
+
+        // 10. Noorix Academy (v4.0)
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.WorkspacePremium,
+                title = if (isAr) "أكاديمية نوريكس للدورات" else "Noorix Islamic Academy",
+                subtitle = if (isAr) {
+                    "دورات التجويد ومخارج الحروف والصلاة والعقيدة مع اختبارات وشهادة إتمام"
+                } else {
+                    "Tajweed, Makharij, Salah & Aqeedah courses with quizzes & completion certificate"
+                },
+                badge = if (isAr) "أكاديمية" else "Courses",
+                accent = Color(0xFFC59632),
+                testTag = "learning_card_islamic_academy",
+                onClick = onOpenIslamicAcademy
+            )
+        }
+
+        // 11. V5.0 AI Quran Recitation & Smart Hifz Coach
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.GraphicEq,
+                title = if (isAr) "مدرب التلاوة والحفظ الذكي v5.0" else "AI Quran Coach v5.0",
+                subtitle = if (isAr) {
+                    "تتبع حي بالذكاء، تلوين الكلمات، إخفاء الكلمات/الآيات، وكشف التسميع بالصوت"
+                } else {
+                    "Live Arabic tracking, color feedback, Smart Hifz & word auto-reveal"
+                },
+                badge = "v5.0",
+                accent = Color(0xFF0284C7),
+                testTag = "learning_card_quran_coach",
+                onClick = onOpenQuranCoach
+            )
+        }
+
+        // 12. V5.0 Memorization Examinations (7 Modes)
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.Quiz,
+                title = if (isAr) "اختبارات الحفظ الشاملة" else "Memorization Exams",
+                subtitle = if (isAr) {
+                    "٧ أنماط اختبار (آية عشوائية، سورة، جزء، مراجعة، أكمل من هنا، نطاق مخصص)"
+                } else {
+                    "7 exam modes (Random Ayah, Surah, Juz, Revision, Continuation & Range)"
+                },
+                badge = if (isAr) "٧ أوضاع" else "7 Modes",
+                accent = Color(0xFF059669),
+                testTag = "learning_card_quran_exams",
+                onClick = onOpenQuranExams
+            )
+        }
+
+        // 13. V5.0 Voice Quran Search
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.Search,
+                title = if (isAr) "البحث الصوتي في القرآن" else "Voice Quran Search",
+                subtitle = if (isAr) {
+                    "اتلُ أي عبارة للوصول الفوري إلى السورة والآية في المصحف أو المدرب"
+                } else {
+                    "Speak or type a Quran phrase to jump straight to matching Ayahs"
+                },
+                badge = if (isAr) "بحث ذكي" else "Search",
+                accent = Color(0xFF0EA5E9),
+                testTag = "learning_card_voice_search",
+                onClick = onOpenVoiceQuranSearch
+            )
+        }
+
+        // 14. V5.0 Smart Goals & Quran Analytics
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.TrendingUp,
+                title = if (isAr) "أهداف الحفظ والإحصائيات" else "Hifz Goals & Analytics",
+                subtitle = if (isAr) {
+                    "لوحة التقدم، الكلمات المتكرر نسيانها، الخطط المخصصة، وخطة Gemini للمراجعة"
+                } else {
+                    "Progress metrics, missed words tracker, custom plans & AI schedule"
+                },
+                badge = if (isAr) "تحليلات" else "Analytics",
+                accent = Color(0xFF2563EB),
+                testTag = "learning_card_quran_goals",
+                onClick = onOpenQuranGoals
+            )
+        }
+
+        // 15. V5.0 Mistake History
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.History,
+                title = if (isAr) "سجل أخطاء التلاوة" else "Recitation Mistake History",
+                subtitle = if (isAr) {
+                    "مراجعة الكلمات الناقصة والمستبدلة والتدريب المباشر على الآيات"
+                } else {
+                    "Review missed/replaced words with direct targeted Ayah practice"
+                },
+                badge = if (isAr) "مراجعة" else "Review",
+                accent = Color(0xFFD97706),
+                testTag = "learning_card_mistake_history",
+                onClick = onOpenMistakeHistory
+            )
+        }
+
+        // 16. V5.0 Separate Educational Tajweed Module
+        item {
+            LearningDestinationCard(
+                icon = Icons.Filled.RecordVoiceOver,
+                title = if (isAr) "معلّم التجويد الإرشادي" else "Educational Tajweed Coach",
+                subtitle = if (isAr) {
+                    "أحكام القلقلة والغنة والمدود مع الاستماع للقارئ وشرح Gemini الإرشادي"
+                } else {
+                    "Educational Tajweed cues, reciter audio & opt-in Gemini study guide"
+                },
+                badge = if (isAr) "تجويد" else "Tajweed",
+                accent = Color(0xFF0D9488),
+                testTag = "learning_card_tajweed_coach",
+                onClick = onOpenTajweedCoach
             )
         }
 

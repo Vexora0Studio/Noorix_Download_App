@@ -15,6 +15,7 @@ import com.example.ai.TtsPlaybackState
 import com.example.audio.AdhanAndQuranAudioPlayer
 import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
+import com.example.audio.OfflineChimeAudioProvider
 import com.example.data.model.AdhanVoice
 import com.example.data.model.ApkReleaseUiState
 import com.example.data.model.AppLanguage
@@ -33,11 +34,25 @@ import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
 import com.example.data.model.VerseSearchMatch
 import com.example.data.network.NetworkMonitor
+import com.example.data.repository.InAppNotificationItem
+import com.example.data.repository.InAppNotificationType
 import com.example.data.repository.IslamicContentProvider
 import com.example.data.repository.NoorixRepository
 import com.example.data.repository.PreferencesRepository
+import com.example.data.repository.V3PersistenceStore
+import com.example.notifications.AdhanPlaybackService
+import com.example.notifications.AdhanSoundMode
 import com.example.notifications.BackgroundAdhanController
+import com.example.notifications.PerPrayerSettings
+import com.example.notifications.PrayerHealthDiagnostics
+import com.example.notifications.PrayerHealthReport
 import com.example.notifications.PrayerNotificationScheduler
+import com.example.notifications.PrayerProMaxSettings
+import com.example.notifications.PrayerProMaxStore
+import com.example.fajralarm.FajrAlarmController
+import com.example.notifications.ServiceAdhanState
+import com.example.qurancoach.QuranCoachController
+import com.example.ui.navigation.NoorixRoutes
 import com.example.sensors.CompassSensorManager
 import com.example.sensors.CompassState
 import com.example.updater.AppUpdaterController
@@ -59,6 +74,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "NoorixViewModel"
 
@@ -111,9 +127,10 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private val prefsRepo = PreferencesRepository(application)
     private val repository = NoorixRepository(application)
     private val notificationScheduler = PrayerNotificationScheduler(application)
+    private val proMaxStore = PrayerProMaxStore(application)
     private val compassManager = CompassSensorManager(application)
     private val networkMonitor = NetworkMonitor(application)
-    val audioPlayer = AdhanAndQuranAudioPlayer()
+    val audioPlayer = AdhanAndQuranAudioPlayer(application)
     val ttsPlayer = GeminiTtsPlayer()
     val v2 = NoorixV2FeatureController(
         application = application,
@@ -121,21 +138,34 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         repository = repository,
         notificationScheduler = notificationScheduler
     )
+    val v4 = NoorixV4Controller(
+        application = application,
+        scope = viewModelScope,
+        notificationScheduler = notificationScheduler
+    )
     val updater = AppUpdaterController(
         context = application,
         scope = viewModelScope,
         okHttpClient = repository.httpClient
     )
+    val quranCoach = QuranCoachController(
+        application = application,
+        scope = viewModelScope,
+        repository = repository
+    )
+    private val pendingPrefsWrites = AtomicInteger(0)
+    private val _preferences = MutableStateFlow(UserPreferences())
+    val preferences: StateFlow<UserPreferences> = _preferences.asStateFlow()
+
+    val fajrAlarm = FajrAlarmController(
+        application = application,
+        scope = viewModelScope,
+        preferencesProvider = { _preferences.value }
+    )
 
     val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
     val downloadTaskState: StateFlow<DownloadTaskState> = repository.downloadManager.taskState
     val storageSummary: StateFlow<OfflineStorageSummary> = repository.downloadManager.storageSummary
-
-    val preferences: StateFlow<UserPreferences> = prefsRepo.preferencesFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = UserPreferences()
-    )
 
     val compassState: StateFlow<CompassState> = compassManager.state
     val audioState: StateFlow<AudioPlaybackState> = audioPlayer.state
@@ -171,6 +201,9 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private val _adhanPreloadState = MutableStateFlow<AdhanPreloadState>(AdhanPreloadState.NotCached)
     val adhanPreloadState: StateFlow<AdhanPreloadState> = _adhanPreloadState.asStateFlow()
 
+    private val _previewingAdhanVoiceId = MutableStateFlow<String?>(null)
+    val previewingAdhanVoiceId: StateFlow<String?> = _previewingAdhanVoiceId.asStateFlow()
+
     private val _fullScreenAdhanState = MutableStateFlow(FullScreenAdhanState())
     val fullScreenAdhanState: StateFlow<FullScreenAdhanState> = _fullScreenAdhanState.asStateFlow()
 
@@ -179,6 +212,14 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _apkReleaseState = MutableStateFlow<ApkReleaseUiState>(ApkReleaseUiState.Loading)
     val apkReleaseState: StateFlow<ApkReleaseUiState> = _apkReleaseState.asStateFlow()
+
+    private val _prayerProMaxSettings = MutableStateFlow(proMaxStore.loadSettings())
+    val prayerProMaxSettings: StateFlow<PrayerProMaxSettings> = _prayerProMaxSettings.asStateFlow()
+
+    private val _prayerHealthReport = MutableStateFlow(PrayerHealthReport())
+    val prayerHealthReport: StateFlow<PrayerHealthReport> = _prayerHealthReport.asStateFlow()
+
+    val serviceAdhanState: StateFlow<ServiceAdhanState> = AdhanPlaybackService.serviceState
 
     private var lastAutoTriggeredPrayerKey: String? = null
     private var lastScheduleDayOfYear: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
@@ -189,15 +230,36 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private var wasOfflinePreviously: Boolean = !networkMonitor.isOnline.value
 
     init {
+        v2.selectedAiModelProvider = { v4.selectedAiModel.value }
+        v2.onAiTelemetryRecorded = { latencyMs, success, err ->
+            v4.recordAiTelemetry(latencyMs, success, err)
+        }
         updater.onSecurityAlert = { category, summaryAr, summaryEn, severity ->
             v2.recordSecurityAlert(category, summaryAr, summaryEn, severity)
         }
         viewModelScope.launch {
+            prefsRepo.preferencesFlow.collect { persisted ->
+                if (pendingPrefsWrites.get() == 0) {
+                    _preferences.value = persisted
+                }
+            }
+        }
+        viewModelScope.launch {
             val initialPrefs = prefsRepo.preferencesFlow.first()
+            if (pendingPrefsWrites.get() == 0) {
+                _preferences.value = initialPrefs
+            }
+            withContext(Dispatchers.IO) {
+                OfflineChimeAudioProvider.ensureShortChimeFile(application)
+            }
             lastAutoTriggeredPrayerKey = initialPrefs.lastTriggeredPrayerKey.takeIf { it.isNotBlank() }
             compassManager.updateLocation(initialPrefs.latitude, initialPrefs.longitude)
             repository.downloadManager.refreshStorageSummary(initialPrefs.selectedReciterId)
-            refreshAdhanPreloadStatus(initialPrefs.selectedAdhanVoiceId, autoPreloadIfUnlocked = initialPrefs.isAdhanUnlocked)
+            // Proactively ensure selected Adhan voice is cached offline whenever online
+            refreshAdhanPreloadStatus(
+                voiceId = initialPrefs.selectedAdhanVoiceId,
+                autoPreloadIfUnlocked = initialPrefs.isAdhanUnlocked || isOnline.value
+            )
             refreshPrayerTimes(
                 lat = initialPrefs.latitude,
                 lng = initialPrefs.longitude,
@@ -207,10 +269,15 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             )
             loadAllSurahs()
             v2.ensureDailyNotifications()
+            val smart = v4.smartNotifications.value
             notificationScheduler.scheduleWorshipEncouragementReminders(
-                enabled = v2.encouragingRemindersEnabled.value,
-                language = initialPrefs.language
+                enabled = v2.encouragingRemindersEnabled.value && (smart.fastingReminderEnabled || smart.eventsReminderEnabled),
+                language = initialPrefs.language,
+                dndEnabled = smart.dndEnabled,
+                dndStartHour = smart.dndStartHour,
+                dndEndHour = smart.dndEndHour
             )
+            refreshPrayerHealthReport(deepVerify = false)
         }
         observeNetworkChanges()
         startCountdownTicker()
@@ -262,7 +329,9 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                     schedule = state.schedule,
                     enabled = preferences.value.prayerNotificationsEnabled,
                     adhanPerPrayer = preferences.value.prayerAdhanEnabled,
-                    language = language
+                    language = language,
+                    proMaxSettings = _prayerProMaxSettings.value,
+                    dstOffsetHours = preferences.value.dstOffsetHours
                 )
             }
             notificationScheduler.scheduleAdhkarReminders(
@@ -280,6 +349,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 enabled = v2.encouragingRemindersEnabled.value,
                 language = language
             )
+            fajrAlarm.reloadAndRescheduleFromPrefs()
         }
     }
 
@@ -316,6 +386,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 locationLabel = label,
                 methodId = methodId,
                 asrSchoolId = asrSchoolId,
+                dstOffsetHours = preferences.value.dstOffsetHours,
                 isOnline = isOnline.value
             )
             result.fold(
@@ -332,8 +403,12 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         schedule = schedule,
                         enabled = preferences.value.prayerNotificationsEnabled,
                         adhanPerPrayer = preferences.value.prayerAdhanEnabled,
-                        language = preferences.value.language
+                        language = preferences.value.language,
+                        proMaxSettings = _prayerProMaxSettings.value,
+                        dstOffsetHours = preferences.value.dstOffsetHours
                     )
+                    fajrAlarm.reloadAndRescheduleFromPrefs()
+                    refreshPrayerHealthReport(deepVerify = false)
                 },
                 onFailure = { error ->
                     val isAr = preferences.value.language == AppLanguage.ARABIC
@@ -463,7 +538,8 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 city = cityName,
                 country = countryName,
                 methodId = prefs.calculationMethodId,
-                asrSchoolId = prefs.asrSchoolId
+                asrSchoolId = prefs.asrSchoolId,
+                dstOffsetHours = prefs.dstOffsetHours
             )
             result.fold(
                 onSuccess = { schedule ->
@@ -484,8 +560,12 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         schedule = updatedSchedule,
                         enabled = prefs.prayerNotificationsEnabled,
                         adhanPerPrayer = prefs.prayerAdhanEnabled,
-                        language = prefs.language
+                        language = prefs.language,
+                        proMaxSettings = _prayerProMaxSettings.value,
+                        dstOffsetHours = prefs.dstOffsetHours
                     )
+                    fajrAlarm.reloadAndRescheduleFromPrefs()
+                    refreshPrayerHealthReport(deepVerify = false)
                 },
                 onFailure = {
                     val isAr = preferences.value.language == AppLanguage.ARABIC
@@ -528,61 +608,282 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setAdhanVoice(voiceId: String) {
+    fun setDstOffsetHours(offsetHours: Int) {
         viewModelScope.launch {
-            prefsRepo.setAdhanVoice(voiceId)
-            refreshAdhanPreloadStatus(voiceId, autoPreloadIfUnlocked = preferences.value.isAdhanUnlocked)
+            prefsRepo.setDstOffsetHours(offsetHours)
+            val prefs = preferences.value
+            refreshPrayerTimes(
+                lat = prefs.latitude,
+                lng = prefs.longitude,
+                label = prefs.customLocationLabel,
+                methodId = prefs.calculationMethodId,
+                asrSchoolId = prefs.asrSchoolId
+            )
         }
+    }
+
+    fun setNightComfortReader(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setNightComfortReader(enabled)
+        }
+    }
+
+    fun clearAllLocalAndCloudAccountData(isArabic: Boolean) {
+        v4.deleteCloudAndLocalProfile(isArabic = isArabic) {
+            v2.clearAiChat()
+            v2.clearNotifications()
+            v2.clearSecurityAlerts()
+            v2.deleteAllPrivateRecordings()
+            quranCoach.clearAllV5UserData()
+            fajrAlarm.clearAllUserFajrAlarms()
+        }
+    }
+
+    private fun updatePreferenceOptimistically(
+        transform: (UserPreferences) -> UserPreferences,
+        persist: suspend () -> Unit
+    ) {
+        pendingPrefsWrites.incrementAndGet()
+        _preferences.value = transform(_preferences.value)
+        viewModelScope.launch {
+            try {
+                persist()
+            } finally {
+                val remaining = pendingPrefsWrites.decrementAndGet()
+                if (remaining == 0) {
+                    _preferences.value = prefsRepo.preferencesFlow.first()
+                }
+            }
+        }
+    }
+
+    fun setAdhanVoice(voiceId: String) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(selectedAdhanVoiceId = voiceId) },
+            persist = {
+                prefsRepo.setAdhanVoice(voiceId)
+                refreshAdhanPreloadStatus(voiceId, autoPreloadIfUnlocked = _preferences.value.isAdhanUnlocked)
+            }
+        )
     }
 
     fun setAdhanVolume(volume: Float) {
-        viewModelScope.launch {
-            prefsRepo.setAdhanVolume(volume)
-            audioPlayer.updateVolume(volume, preferences.value.isAdhanMuted)
-        }
+        val clamped = volume.coerceIn(0f, 1f)
+        updatePreferenceOptimistically(
+            transform = { it.copy(adhanVolume = clamped) },
+            persist = {
+                prefsRepo.setAdhanVolume(clamped)
+                audioPlayer.updateVolume(clamped, _preferences.value.isAdhanMuted)
+            }
+        )
     }
 
     fun setAdhanMuted(muted: Boolean) {
-        viewModelScope.launch {
-            prefsRepo.setAdhanMuted(muted)
-            audioPlayer.updateVolume(preferences.value.adhanVolume, muted)
-        }
+        updatePreferenceOptimistically(
+            transform = { it.copy(isAdhanMuted = muted) },
+            persist = {
+                prefsRepo.setAdhanMuted(muted)
+                audioPlayer.updateVolume(_preferences.value.adhanVolume, muted)
+            }
+        )
     }
 
     fun setPrayerAdhanEnabled(prayer: PrayerName, enabled: Boolean) {
+        val nextMap = _preferences.value.prayerAdhanEnabled + (prayer to enabled)
+        updatePreferenceOptimistically(
+            transform = { it.copy(prayerAdhanEnabled = it.prayerAdhanEnabled + (prayer to enabled)) },
+            persist = {
+                prefsRepo.setPrayerAdhanEnabled(prayer, enabled)
+                val current = _prayerProMaxSettings.value
+                val updatedPer = current.perPrayer.toMutableMap().apply {
+                    this[prayer] = current.forPrayer(prayer).copy(adhanEnabled = enabled)
+                }
+                val nextProMax = current.copy(perPrayer = updatedPer)
+                _prayerProMaxSettings.value = nextProMax
+                proMaxStore.saveSettings(nextProMax)
+
+                val state = _prayerUiState.value
+                if (state is PrayerUiState.Success) {
+                    notificationScheduler.schedulePrayerReminders(
+                        schedule = state.schedule,
+                        enabled = _preferences.value.prayerNotificationsEnabled,
+                        adhanPerPrayer = nextMap,
+                        language = _preferences.value.language,
+                        proMaxSettings = nextProMax,
+                        dstOffsetHours = _preferences.value.dstOffsetHours
+                    )
+                }
+                refreshPrayerHealthReport(deepVerify = false)
+            }
+        )
+    }
+
+    fun setPrayerNotificationsEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(prayerNotificationsEnabled = enabled) },
+            persist = {
+                prefsRepo.setPrayerNotificationsEnabled(enabled)
+                val state = _prayerUiState.value
+                if (state is PrayerUiState.Success) {
+                    notificationScheduler.schedulePrayerReminders(
+                        schedule = state.schedule,
+                        enabled = enabled,
+                        adhanPerPrayer = _preferences.value.prayerAdhanEnabled,
+                        language = _preferences.value.language,
+                        proMaxSettings = _prayerProMaxSettings.value,
+                        dstOffsetHours = _preferences.value.dstOffsetHours
+                    )
+                }
+                refreshPrayerHealthReport(deepVerify = false)
+            }
+        )
+    }
+
+    // ---------------- V4.1 Prayer Pro Max & Health Diagnostics Controls ----------------
+
+    fun setAdhanSoundMode(mode: AdhanSoundMode) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(soundMode = mode))
+    }
+
+    fun setAdhanVibrationEnabled(enabled: Boolean) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(vibrationEnabled = enabled))
+    }
+
+    fun setLockScreenVisibility(enabled: Boolean) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(lockScreenVisibility = enabled))
+    }
+
+    fun setLockScreenPrivacyMinimal(minimal: Boolean) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(lockScreenPrivacyMinimal = minimal))
+    }
+
+    fun setPrayerModeGlobalEnabled(enabled: Boolean) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(prayerModeGlobalEnabled = enabled))
+    }
+
+    fun setPrayerModeBackground(bgId: String) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(prayerModeBackgroundId = bgId))
+    }
+
+    fun setPrayerModeDuration(seconds: Int) {
+        updateProMaxSettings(_prayerProMaxSettings.value.copy(prayerModeDurationSeconds = seconds))
+    }
+
+    fun setPerPrayerPreReminder(prayer: PrayerName, minutes: Int) {
+        val current = _prayerProMaxSettings.value
+        val valid = if (minutes in PrayerProMaxSettings.allowedPreReminderOffsets) minutes else 0
+        val updatedMap = current.perPrayer.toMutableMap().apply {
+            this[prayer] = current.forPrayer(prayer).copy(preReminderMinutes = valid)
+        }
+        updateProMaxSettings(current.copy(perPrayer = updatedMap))
+    }
+
+    fun setPerPrayerModeEnabled(prayer: PrayerName, enabled: Boolean) {
+        val current = _prayerProMaxSettings.value
+        val updatedMap = current.perPrayer.toMutableMap().apply {
+            this[prayer] = current.forPrayer(prayer).copy(prayerModeEnabled = enabled)
+        }
+        updateProMaxSettings(current.copy(perPrayer = updatedMap))
+    }
+
+    private fun updateProMaxSettings(next: PrayerProMaxSettings) {
+        _prayerProMaxSettings.value = next
+        proMaxStore.saveSettings(next)
+        val state = _prayerUiState.value
+        if (state is PrayerUiState.Success) {
+            notificationScheduler.schedulePrayerReminders(
+                schedule = state.schedule,
+                enabled = preferences.value.prayerNotificationsEnabled,
+                adhanPerPrayer = preferences.value.prayerAdhanEnabled,
+                language = preferences.value.language,
+                proMaxSettings = next,
+                dstOffsetHours = preferences.value.dstOffsetHours
+            )
+        }
+        refreshPrayerHealthReport(deepVerify = false)
+    }
+
+    fun refreshPrayerHealthReport(deepVerify: Boolean = false) {
+        val app = getApplication<Application>()
+        val schedule = (_prayerUiState.value as? PrayerUiState.Success)?.schedule
+        _prayerHealthReport.value = PrayerHealthDiagnostics.inspectCurrentHealth(
+            context = app,
+            preferences = preferences.value,
+            schedule = schedule,
+            proMaxSettings = _prayerProMaxSettings.value,
+            deepVerify = deepVerify
+        )
+    }
+
+    fun runFullDiagnosticTest() {
         viewModelScope.launch {
-            prefsRepo.setPrayerAdhanEnabled(prayer, enabled)
+            withContext(Dispatchers.IO) {
+                OfflineChimeAudioProvider.ensureShortChimeFile(getApplication())
+            }
             val state = _prayerUiState.value
             if (state is PrayerUiState.Success) {
                 notificationScheduler.schedulePrayerReminders(
                     schedule = state.schedule,
                     enabled = preferences.value.prayerNotificationsEnabled,
-                    adhanPerPrayer = preferences.value.prayerAdhanEnabled + (prayer to enabled),
-                    language = preferences.value.language
+                    adhanPerPrayer = preferences.value.prayerAdhanEnabled,
+                    language = preferences.value.language,
+                    proMaxSettings = _prayerProMaxSettings.value,
+                    dstOffsetHours = preferences.value.dstOffsetHours
                 )
             }
+            refreshPrayerHealthReport(deepVerify = true)
         }
     }
 
-    fun setPrayerNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            prefsRepo.setPrayerNotificationsEnabled(enabled)
-            val state = _prayerUiState.value
-            if (state is PrayerUiState.Success) {
-                notificationScheduler.schedulePrayerReminders(
-                    schedule = state.schedule,
-                    enabled = enabled,
-                    adhanPerPrayer = preferences.value.prayerAdhanEnabled,
-                    language = preferences.value.language
-                )
-            }
-        }
+    fun sendInstantTestNotification(): Boolean {
+        val posted = PrayerHealthDiagnostics.fireInstantTestNotification(
+            context = getApplication(),
+            language = preferences.value.language
+        )
+        v2.reloadNotificationsFromDisk()
+        refreshPrayerHealthReport(deepVerify = false)
+        return posted
+    }
+
+    fun testBackgroundAdhanService() {
+        val app = getApplication<Application>()
+        val prefs = preferences.value
+        val proMax = _prayerProMaxSettings.value
+        val isAr = prefs.language == AppLanguage.ARABIC
+        val voice = IslamicContentProvider.adhanVoices.firstOrNull {
+            it.id == prefs.selectedAdhanVoiceId
+        } ?: IslamicContentProvider.adhanVoices.first()
+        val nowFormatted = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Calendar.getInstance().time)
+        AdhanPlaybackService.startAdhan(
+            context = app,
+            notificationId = AdhanPlaybackService.DEFAULT_NOTIFICATION_ID,
+            title = if (isAr) "اختبار خدمة الأذان في الخلفية" else "Background Adhan Service Test",
+            body = if (isAr) voice.nameAr else voice.nameEn,
+            voiceId = voice.id,
+            volume = prefs.adhanVolume,
+            isMuted = false,
+            soundMode = proMax.soundMode,
+            prayerKey = "test",
+            prayerTime = nowFormatted,
+            prayerModeEnabled = proMax.prayerModeGlobalEnabled,
+            lockScreenVisible = proMax.lockScreenVisibility,
+            vibrationEnabled = proMax.vibrationEnabled,
+            isArabic = isAr,
+            triggerKey = "diag-test-${System.currentTimeMillis()}"
+        )
     }
 
     fun setAdhkarRemindersEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefsRepo.setAdhkarRemindersEnabled(enabled)
-            notificationScheduler.scheduleAdhkarReminders(enabled, preferences.value.language)
+            val smart = v4.smartNotifications.value
+            notificationScheduler.scheduleAdhkarReminders(
+                enabled = enabled,
+                language = preferences.value.language,
+                dndEnabled = smart.dndEnabled,
+                dndStartHour = smart.dndStartHour,
+                dndEndHour = smart.dndEndHour
+            )
         }
     }
 
@@ -629,34 +930,87 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun playTestAdhan() {
+    fun previewAdhanVoice(voiceId: String) {
+        val currentPreview = _previewingAdhanVoiceId.value
+        val curAudio = audioPlayer.state.value
+        if (currentPreview == voiceId &&
+            (curAudio.isPlaying || curAudio.isPreparing || curAudio.errorMessage != null)
+        ) {
+            stopAdhanPreview()
+            return
+        }
         val prefs = preferences.value
+        val voice = IslamicContentProvider.adhanVoices.firstOrNull { it.id == voiceId }
+            ?: IslamicContentProvider.adhanVoices.first()
+        ttsPlayer.stop()
+        _previewingAdhanVoiceId.value = voice.id
+        val isAr = prefs.language == AppLanguage.ARABIC
+        val localFile = repository.getCachedAdhanFile(voice.id).takeIf { it.exists() }
+        audioPlayer.playUrl(
+            url = voice.audioUrl,
+            kind = AudioSourceKind.ADHAN,
+            title = if (isAr) voice.nameAr else voice.nameEn,
+            subtitle = if (isAr) "معاينة صوت المؤذن" else "Muezzin Voice Preview",
+            volume = prefs.adhanVolume.coerceAtLeast(0.25f),
+            isMuted = false,
+            repeat = false,
+            localFile = localFile,
+            onCompleted = {
+                if (_previewingAdhanVoiceId.value == voice.id) {
+                    _previewingAdhanVoiceId.value = null
+                }
+            }
+        )
+    }
+
+    fun stopAdhanPreview() {
+        _previewingAdhanVoiceId.value = null
+        if (audioPlayer.state.value.kind == AudioSourceKind.ADHAN) {
+            audioPlayer.stop()
+        }
+    }
+
+    fun playTestAdhan(forcePrayerMode: Boolean = true) {
+        _previewingAdhanVoiceId.value = null
+        val prefs = preferences.value
+        val proMax = _prayerProMaxSettings.value
         val voice = IslamicContentProvider.adhanVoices.firstOrNull {
             it.id == prefs.selectedAdhanVoiceId
         } ?: IslamicContentProvider.adhanVoices.first()
         ttsPlayer.stop()
         val isAr = prefs.language == AppLanguage.ARABIC
-        val localFile = repository.getCachedAdhanFile(voice.id).takeIf { it.exists() }
+        val fallbackChime = OfflineChimeAudioProvider.ensureShortChimeFile(getApplication())
+        val localFile = when (proMax.soundMode) {
+            AdhanSoundMode.SHORT_ALERT -> fallbackChime
+            AdhanSoundMode.FULL_ADHAN -> repository.getCachedAdhanFile(voice.id).takeIf { it.exists() } ?: fallbackChime
+        }
         val nextPrayerEntry = (_prayerUiState.value as? PrayerUiState.Success)
             ?.schedule?.entries?.firstOrNull { it.prayer == _nextPrayer.value?.nextPrayer }
         val nowTimeFormatted = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Calendar.getInstance().time)
 
-        _fullScreenAdhanState.value = FullScreenAdhanState(
-            isVisible = true,
-            prayerNameEn = nextPrayerEntry?.prayer?.titleEn ?: "Adhan Preview",
-            prayerNameAr = nextPrayerEntry?.prayer?.titleAr ?: "معاينة الأذان",
-            prayerTimeFormatted = nextPrayerEntry?.timeFormatted ?: nowTimeFormatted,
-            locationLabel = prefs.customLocationLabel,
-            voiceNameEn = voice.nameEn,
-            voiceNameAr = voice.nameAr,
-            isTest = true
-        )
+        if (forcePrayerMode || proMax.prayerModeGlobalEnabled) {
+            _fullScreenAdhanState.value = FullScreenAdhanState(
+                isVisible = true,
+                prayerNameEn = nextPrayerEntry?.prayer?.titleEn ?: "Prayer Mode Preview",
+                prayerNameAr = nextPrayerEntry?.prayer?.titleAr ?: "وضع الصلاة الخاشع",
+                prayerTimeFormatted = nextPrayerEntry?.timeFormatted ?: nowTimeFormatted,
+                locationLabel = prefs.customLocationLabel,
+                voiceNameEn = voice.nameEn,
+                voiceNameAr = voice.nameAr,
+                isTest = true
+            )
+        }
 
+        val audioUrl = if (proMax.soundMode == AdhanSoundMode.SHORT_ALERT) "" else voice.audioUrl
         audioPlayer.playUrl(
-            url = voice.audioUrl,
+            url = audioUrl,
             kind = AudioSourceKind.ADHAN,
             title = if (isAr) voice.nameAr else voice.nameEn,
-            subtitle = if (isAr) "تجربة صوت الأذان" else "Adhan Audio Preview",
+            subtitle = if (proMax.soundMode == AdhanSoundMode.SHORT_ALERT) {
+                if (isAr) "تنبيه قصير هادئ" else "Short Alert Mode"
+            } else {
+                if (isAr) "تجربة صوت الأذان" else "Adhan Audio Preview"
+            },
             volume = prefs.adhanVolume,
             isMuted = prefs.isAdhanMuted,
             repeat = false,
@@ -664,14 +1018,25 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    fun handleNotificationLaunch(prayerKey: String, prayerTime: String) {
+    fun handleNotificationLaunch(
+        prayerKey: String,
+        prayerTime: String,
+        openPrayerMode: Boolean = true
+    ) {
+        v2.reloadNotificationsFromDisk()
         val prefs = preferences.value
-        val matchedPrayer = PrayerName.fiveDailyPrayers.firstOrNull { it.key == prayerKey }
+        val proMax = _prayerProMaxSettings.value
+        val matchedPrayer = PrayerName.fiveDailyPrayers.firstOrNull {
+            it.key.equals(prayerKey, ignoreCase = true)
+        }
+        val perPrayer = matchedPrayer?.let { proMax.forPrayer(it) } ?: PerPrayerSettings()
+        val shouldShowPrayerMode = openPrayerMode && proMax.prayerModeGlobalEnabled && perPrayer.prayerModeEnabled
+        if (!shouldShowPrayerMode) return
+
+        val voiceId = perPrayer.voiceIdOverride ?: prefs.selectedAdhanVoiceId
         val voice = IslamicContentProvider.adhanVoices.firstOrNull {
-            it.id == prefs.selectedAdhanVoiceId
+            it.id == voiceId
         } ?: IslamicContentProvider.adhanVoices.first()
-        val isAr = prefs.language == AppLanguage.ARABIC
-        val localFile = repository.getCachedAdhanFile(voice.id).takeIf { it.exists() }
         val nowTime = prayerTime.ifBlank {
             SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Calendar.getInstance().time)
         }
@@ -686,32 +1051,19 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             voiceNameAr = voice.nameAr,
             isTest = false
         )
-
-        val shouldPlay = (matchedPrayer == null || prefs.prayerAdhanEnabled[matchedPrayer] == true) && !prefs.isAdhanMuted
-        if (shouldPlay) {
-            ttsPlayer.stop()
-            audioPlayer.playUrl(
-                url = voice.audioUrl,
-                kind = AudioSourceKind.ADHAN,
-                title = if (isAr) "أذان ${matchedPrayer?.titleAr ?: "الصلاة"}" else "${matchedPrayer?.titleEn ?: "Prayer"} Adhan",
-                subtitle = if (isAr) voice.nameAr else voice.nameEn,
-                volume = prefs.adhanVolume,
-                isMuted = false,
-                repeat = false,
-                localFile = localFile
-            )
-        }
     }
 
     fun stopAdhanPlayback() {
-        BackgroundAdhanController.stop()
+        _previewingAdhanVoiceId.value = null
+        BackgroundAdhanController.stop(getApplication())
         if (audioPlayer.state.value.kind == AudioSourceKind.ADHAN) {
             audioPlayer.stop()
         }
     }
 
     fun dismissAdhanScreen() {
-        BackgroundAdhanController.stop()
+        _previewingAdhanVoiceId.value = null
+        BackgroundAdhanController.stop(getApplication())
         if (audioPlayer.state.value.kind == AudioSourceKind.ADHAN) {
             audioPlayer.stop()
         }
@@ -719,6 +1071,9 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onAppResumed() {
+        v2.reloadNotificationsFromDisk()
+        refreshPrayerHealthReport(deepVerify = false)
+        fajrAlarm.refreshDiagnostics()
         val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         val currentTz = TimeZone.getDefault().id
         if ((currentDay != lastScheduleDayOfYear || currentTz != lastTimezoneId) && !isRefreshingDayOrTimezone) {
@@ -734,6 +1089,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onSystemTimeOrTimezoneChanged() {
         refreshPrayerTimesFromCurrentPrefs()
+        fajrAlarm.reloadAndRescheduleFromPrefs()
     }
 
     // ---------------- Quran Section ----------------
@@ -745,6 +1101,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 onSuccess = { surahs ->
                     _surahListState.value = SurahListUiState.Success(surahs)
                     v2.updateSurahAyahCounts(surahs)
+                    quranCoach.refreshLocalSurahPool()
                 },
                 onFailure = {
                     val isAr = preferences.value.language == AppLanguage.ARABIC
@@ -823,15 +1180,27 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             localFile = localFile,
             onCompleted = {
                 if (!audioPlayer.state.value.isRepeatEnabled) {
-                    val nextIndex = ayahIndex + 1
-                    if (nextIndex < detail.ayahs.size) {
-                        playAyah(detail, nextIndex)
-                    } else {
-                        v2.toggleSurahCompleted(detail.summary.number, forceComplete = true)
-                        if (detail.summary.number < 114) {
-                            openAndAutoPlaySurah(detail.summary.number + 1)
+                    val overlay = quranCoach.readerOverlay.value
+                    if (overlay.loopEnabled) {
+                        if (quranCoach.consumeOrResetAyahRepeat()) {
+                            playAyah(detail, ayahIndex)
                         } else {
-                            _activeAyahIndex.value = -1
+                            val fromIdx = (overlay.loopFromAyah - 1).coerceIn(0, (detail.ayahs.size - 1).coerceAtLeast(0))
+                            val toIdx = (overlay.loopToAyah - 1).coerceIn(fromIdx, (detail.ayahs.size - 1).coerceAtLeast(0))
+                            val nextLoopIdx = if (ayahIndex in fromIdx until toIdx) ayahIndex + 1 else fromIdx
+                            playAyah(detail, nextLoopIdx)
+                        }
+                    } else {
+                        val nextIndex = ayahIndex + 1
+                        if (nextIndex < detail.ayahs.size) {
+                            playAyah(detail, nextIndex)
+                        } else {
+                            v2.toggleSurahCompleted(detail.summary.number, forceComplete = true)
+                            if (detail.summary.number < 114) {
+                                openAndAutoPlaySurah(detail.summary.number + 1)
+                            } else {
+                                _activeAyahIndex.value = -1
+                            }
                         }
                     }
                 }
@@ -939,6 +1308,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                     if (cur is SurahDetailUiState.Success && cur.detail.summary.number == surahNumber) {
                         _surahDetailState.value = SurahDetailUiState.Success(it)
                     }
+                    quranCoach.refreshLocalSurahPool()
                 },
                 onFailure = { err ->
                     _downloadFeedbackMessage.value = err.localizedMessage
@@ -1288,39 +1658,77 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     private fun checkInAppPrayerTrigger(schedule: PrayerSchedule) {
         val now = System.currentTimeMillis()
         val prefs = preferences.value
-        val todayKey = schedule.gregorianDate
+        val proMax = _prayerProMaxSettings.value
+        if (!prefs.prayerNotificationsEnabled) return
+        val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
+        val v3Store = V3PersistenceStore(getApplication())
+
         for (entry in schedule.entries) {
             if (entry.prayer !in PrayerName.fiveDailyPrayers) continue
             val delta = now - entry.epochMillisToday
-            // 90-second catch-up window handles short screen-off / sleep pauses without missing a prayer
             if (delta in 0L..90_000L) {
-                val triggerKey = "$todayKey-${entry.prayer.key}"
-                if (lastAutoTriggeredPrayerKey != triggerKey && prefs.lastTriggeredPrayerKey != triggerKey) {
+                val triggerKey = "$dayKey-${entry.prayer.key}"
+                val adhanLockKey = "$dayKey-${entry.prayer.key}-adhan"
+                val notifLockKey = "$dayKey-${entry.prayer.key}-notif"
+                val alreadyHandled = lastAutoTriggeredPrayerKey == triggerKey ||
+                    prefs.lastTriggeredPrayerKey == triggerKey ||
+                    proMaxStore.isTriggerAlreadyConsumed(adhanLockKey)
+
+                if (!alreadyHandled && proMaxStore.tryAcquireTriggerLock(adhanLockKey)) {
                     lastAutoTriggeredPrayerKey = triggerKey
                     viewModelScope.launch {
                         prefsRepo.setLastTriggeredPrayerKey(triggerKey)
                     }
+
+                    if (proMaxStore.tryAcquireTriggerLock(notifLockKey)) {
+                        v3Store.appendNotificationAtomic(
+                            InAppNotificationItem(
+                                id = "fg-$notifLockKey",
+                                type = InAppNotificationType.PRAYER,
+                                titleAr = "حان موعد صلاة ${entry.prayer.titleAr}",
+                                titleEn = "Time for ${entry.prayer.titleEn} Prayer",
+                                bodyAr = "${entry.timeFormatted} • ${schedule.locationLabel}",
+                                bodyEn = "${entry.timeFormatted} • ${schedule.locationLabel}",
+                                timestampMillis = System.currentTimeMillis(),
+                                isRead = false,
+                                actionRoute = NoorixRoutes.PRAYERS
+                            )
+                        )
+                    }
+
+                    val perPrayer = proMax.forPrayer(entry.prayer)
+                    val voiceId = perPrayer.voiceIdOverride ?: prefs.selectedAdhanVoiceId
                     val voice = IslamicContentProvider.adhanVoices.firstOrNull {
-                        it.id == prefs.selectedAdhanVoiceId
+                        it.id == voiceId
                     } ?: IslamicContentProvider.adhanVoices.first()
                     val isAr = prefs.language == AppLanguage.ARABIC
-                    val localFile = repository.getCachedAdhanFile(voice.id).takeIf { it.exists() }
+                    val fallbackChime = OfflineChimeAudioProvider.ensureShortChimeFile(getApplication())
+                    val localFile = when (proMax.soundMode) {
+                        AdhanSoundMode.SHORT_ALERT -> fallbackChime
+                        AdhanSoundMode.FULL_ADHAN ->
+                            repository.getCachedAdhanFile(voice.id).takeIf { it.exists() } ?: fallbackChime
+                    }
 
-                    _fullScreenAdhanState.value = FullScreenAdhanState(
-                        isVisible = true,
-                        prayerNameEn = entry.prayer.titleEn,
-                        prayerNameAr = entry.prayer.titleAr,
-                        prayerTimeFormatted = entry.timeFormatted,
-                        locationLabel = schedule.locationLabel,
-                        voiceNameEn = voice.nameEn,
-                        voiceNameAr = voice.nameAr,
-                        isTest = false
-                    )
+                    if (proMax.prayerModeGlobalEnabled && perPrayer.prayerModeEnabled) {
+                        _fullScreenAdhanState.value = FullScreenAdhanState(
+                            isVisible = true,
+                            prayerNameEn = entry.prayer.titleEn,
+                            prayerNameAr = entry.prayer.titleAr,
+                            prayerTimeFormatted = entry.timeFormatted,
+                            locationLabel = schedule.locationLabel,
+                            voiceNameEn = voice.nameEn,
+                            voiceNameAr = voice.nameAr,
+                            isTest = false
+                        )
+                    }
 
-                    if (prefs.prayerAdhanEnabled[entry.prayer] == true && !prefs.isAdhanMuted) {
+                    val audioEnabled = (prefs.prayerAdhanEnabled[entry.prayer] == true) &&
+                        perPrayer.adhanEnabled &&
+                        !prefs.isAdhanMuted
+                    if (audioEnabled) {
                         ttsPlayer.stop()
                         audioPlayer.playUrl(
-                            url = voice.audioUrl,
+                            url = if (proMax.soundMode == AdhanSoundMode.SHORT_ALERT) "" else voice.audioUrl,
                             kind = AudioSourceKind.ADHAN,
                             title = if (isAr) "أذان ${entry.prayer.titleAr}" else "${entry.prayer.titleEn} Adhan",
                             subtitle = if (isAr) voice.nameAr else voice.nameEn,
@@ -1331,12 +1739,13 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     }
 
-                    // Recalculate and reschedule next prayer reminders after this prayer fires
                     notificationScheduler.schedulePrayerReminders(
                         schedule = schedule,
                         enabled = prefs.prayerNotificationsEnabled,
                         adhanPerPrayer = prefs.prayerAdhanEnabled,
-                        language = prefs.language
+                        language = prefs.language,
+                        proMaxSettings = proMax,
+                        dstOffsetHours = prefs.dstOffsetHours
                     )
                 }
             }
@@ -1350,5 +1759,8 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         audioPlayer.stop()
         ttsPlayer.stop()
         v2.release()
+        v4.release()
+        quranCoach.release()
+        fajrAlarm.release()
     }
 }

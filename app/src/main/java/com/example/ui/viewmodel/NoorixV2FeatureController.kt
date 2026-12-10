@@ -24,6 +24,7 @@ import com.example.data.repository.IslamicContentProvider
 import com.example.data.repository.MemorizationProgressState
 import com.example.data.repository.MemorizationSessionRecord
 import com.example.data.repository.NoorixAchievementsCalculator
+import com.example.data.repository.NotificationSyncBus
 import com.example.data.repository.NoorixRepository
 import com.example.data.repository.PrivacySettingsState
 import com.example.data.repository.QuranGamesProgressState
@@ -129,6 +130,34 @@ enum class QuranGameType(
         titleEn = "Islamic Challenge",
         descAr = "أسئلة شرعية وثقافية إسلامية في أركان الإسلام والوضوء والصلاة والسنن",
         descEn = "Islamic knowledge across pillars of faith, Wudu, Salah, and Sunnah"
+    ),
+    PROPHETS_QUIZ(
+        id = "prophets_quiz",
+        titleAr = "اختبر معلوماتك عن الأنبياء",
+        titleEn = "Prophets Quiz",
+        descAr = "أسئلة موثقة من قصص الأنبياء وأولي العزم عليهم السلام",
+        descEn = "Verified questions from the lives of the Prophets (PBUT)"
+    ),
+    SEERAH_CHALLENGE(
+        id = "seerah_challenge",
+        titleAr = "تحدي السيرة النبوية",
+        titleEn = "Prophetic Seerah Challenge",
+        descAr = "محطات السيرة العطرة من الميلاد والهجرة إلى فتح مكة",
+        descEn = "Key milestones from the blessed Seerah of Prophet Muhammad ﷺ"
+    ),
+    HADITH_CHALLENGE(
+        id = "hadith_challenge",
+        titleAr = "تحدي الأحاديث",
+        titleEn = "Hadith Challenge",
+        descAr = "إكمال وفهم أحاديث صحيحة من الكتب الستة",
+        descEn = "Complete and reflect on authentic Hadiths from the Six Books"
+    ),
+    KIDS_CHALLENGE(
+        id = "kids_challenge",
+        titleAr = "ألعاب الأطفال الإسلامية",
+        titleEn = "Kids Islamic Challenge",
+        descAr = "أسئلة مبسطة وممتعة للأطفال عن الآداب الإسلامية والصلوات",
+        descEn = "Fun, age-friendly Islamic manners and pillars quiz for kids"
     )
 }
 
@@ -166,7 +195,10 @@ class NoorixV2FeatureController(
     private val aiAssistant = NoorixAiAssistant()
     val recorderAndMatcher = RecitationRecorderAndMatcher()
 
-    // ---------------- Noorix AI (v3.1 Multi-Session + Modes + Vision) ----------------
+    var selectedAiModelProvider: () -> String = { NoorixAiAssistant.DEFAULT_MODEL }
+    var onAiTelemetryRecorded: ((latencyMs: Long, success: Boolean, errorSummary: String?) -> Unit)? = null
+
+    // ---------------- Noorix AI (v4.0 Multi-Session + Dual Model + Search + Vision) ----------------
     private val _aiSessions = MutableStateFlow<List<AiChatSession>>(emptyList())
     val aiSessions: StateFlow<List<AiChatSession>> = _aiSessions.asStateFlow()
 
@@ -285,6 +317,13 @@ class NoorixV2FeatureController(
         scope.launch(Dispatchers.IO) {
             loadLocalAvailableSurahsForMemoAndGames()
         }
+        scope.launch {
+            NotificationSyncBus.revision.collect { rev ->
+                if (rev > 0L) {
+                    reloadNotificationsFromDisk()
+                }
+            }
+        }
     }
 
     // ---------------- AI Actions ----------------
@@ -339,6 +378,22 @@ class NoorixV2FeatureController(
         }
     }
 
+    fun renameAiSession(sessionId: String, rawTitle: String) {
+        val clean = SecurityGuard.sanitizeUserInput(rawTitle, 60)
+        if (clean.isRejected) return
+        val next = _aiSessions.value.map { session ->
+            if (session.id == sessionId) session.copy(title = clean.cleanText) else session
+        }
+        _aiSessions.value = next
+        v3Store.saveAiSessions(next)
+    }
+
+    fun searchAiMessages(query: String): List<AiChatMessage> {
+        val clean = query.trim().lowercase()
+        if (clean.isBlank()) return _aiMessages.value
+        return _aiMessages.value.filter { it.text.lowercase().contains(clean) }
+    }
+
     fun sendAiMessage(
         rawPrompt: String,
         isOnline: Boolean,
@@ -390,7 +445,9 @@ class NoorixV2FeatureController(
                 isOnline = isOnline,
                 isArabic = isArabic,
                 responseMode = _aiResponseMode.value,
+                modelName = selectedAiModelProvider(),
                 attachedImage = attachedImage,
+                onTelemetry = onAiTelemetryRecorded,
                 onChunk = { accumulated -> _aiStreamingText.value = accumulated }
             )
             _remainingAiQuota.value = aiAssistant.remainingQuotaInMinute()
@@ -1196,6 +1253,26 @@ class NoorixV2FeatureController(
                 val q = pickQuizQuestion(VerifiedQuranBundle.islamicChallengeBank, difficulty, questionIndex)
                 quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
             }
+
+            QuranGameType.PROPHETS_QUIZ -> {
+                val q = pickQuizQuestion(VerifiedQuranBundle.prophetsQuizBank, difficulty, questionIndex)
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
+            }
+
+            QuranGameType.SEERAH_CHALLENGE -> {
+                val q = pickQuizQuestion(VerifiedQuranBundle.seerahChallengeBank, difficulty, questionIndex)
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
+            }
+
+            QuranGameType.HADITH_CHALLENGE -> {
+                val q = pickQuizQuestion(VerifiedQuranBundle.hadithChallengeBank, difficulty, questionIndex)
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
+            }
+
+            QuranGameType.KIDS_CHALLENGE -> {
+                val q = pickQuizQuestion(VerifiedQuranBundle.kidsChallengeBank, difficulty, questionIndex)
+                quizQuestionToRound(gameType, isDailyChallenge, difficulty, questionIndex, totalQuestions, currentScore, q)
+            }
         }
     }
 
@@ -1264,6 +1341,10 @@ class NoorixV2FeatureController(
         )
     }
 
+    fun reloadNotificationsFromDisk() {
+        _notifications.value = v3Store.loadNotifications()
+    }
+
     fun pushNotification(
         type: InAppNotificationType,
         titleAr: String,
@@ -1283,9 +1364,7 @@ class NoorixV2FeatureController(
             isRead = false,
             actionRoute = actionRoute
         )
-        val next = (listOf(item) + _notifications.value).take(40)
-        _notifications.value = next
-        v3Store.saveNotifications(next)
+        _notifications.value = v3Store.appendNotificationAtomic(item)
     }
 
     fun markNotificationRead(id: String) {
@@ -1298,6 +1377,10 @@ class NoorixV2FeatureController(
         val next = _notifications.value.map { it.copy(isRead = true) }
         _notifications.value = next
         v3Store.saveNotifications(next)
+    }
+
+    fun deleteNotification(id: String) {
+        _notifications.value = v3Store.deleteNotificationAtomic(id)
     }
 
     fun clearNotifications() {

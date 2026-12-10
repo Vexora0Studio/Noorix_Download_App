@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -39,7 +41,10 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,6 +54,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +74,7 @@ import com.example.data.repository.InAppNotificationType
 import com.example.data.repository.IslamicContentProvider
 import com.example.data.repository.MemorizationProgressState
 import com.example.data.repository.NoorixAchievementsCalculator
+import com.example.data.repository.NotificationFilterCategory
 import com.example.data.repository.QuranGamesProgressState
 import com.example.data.repository.QuranReadingTrackerState
 import com.example.ui.components.GlassCard
@@ -135,7 +146,7 @@ fun NoorixCenterScreen(
                             onClick = onBack,
                             modifier = Modifier
                                 .size(48.dp)
-                                .testTag("noorix_center_back")
+                                .testTag("noorix_center_back_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -605,13 +616,67 @@ fun InAppNotificationsScreen(
     notifications: List<InAppNotificationItem>,
     onMarkRead: (String) -> Unit,
     onMarkAllRead: () -> Unit,
+    onDeleteNotification: (String) -> Unit = {},
     onClearAll: () -> Unit,
+    onReloadNotifications: () -> Unit = {},
     onOpenRoute: (String) -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    LaunchedEffect(Unit) {
+        onReloadNotifications()
+    }
     val isAr = preferences.language == AppLanguage.ARABIC
+    var selectedCategory by remember { mutableStateOf(NotificationFilterCategory.ALL) }
+    var showClearConfirmDialog by remember { mutableStateOf(false) }
+
+    val sortedFiltered = remember(notifications, selectedCategory) {
+        notifications
+            .filter { item ->
+                selectedCategory == NotificationFilterCategory.ALL ||
+                    item.type.category == selectedCategory
+            }
+            .sortedByDescending { it.timestampMillis }
+    }
     val unreadCount = notifications.count { !it.isRead }
+
+    if (showClearConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirmDialog = false },
+            title = {
+                Text(if (isAr) "مسح جميع الإشعارات؟" else "Clear All Notifications?")
+            },
+            text = {
+                Text(
+                    if (isAr) {
+                        "سيتم حذف جميع الإشعارات المحفوظة داخل التطبيق نهائياً."
+                    } else {
+                        "All saved in-app notifications will be permanently removed."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearConfirmDialog = false
+                        onClearAll()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("notif_clear_confirm_button")
+                ) {
+                    Text(if (isAr) "تأكيد المسح" else "Clear All")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearConfirmDialog = false },
+                    modifier = Modifier.testTag("notif_clear_cancel_button")
+                ) {
+                    Text(if (isAr) "إلغاء" else "Cancel")
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -649,7 +714,11 @@ fun InAppNotificationsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (isAr) "$unreadCount غير مقروءة" else "$unreadCount unread",
+                                text = if (isAr) {
+                                    "$unreadCount غير مقروءة • ${notifications.size} إجمالي"
+                                } else {
+                                    "$unreadCount unread • ${notifications.size} total"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -670,7 +739,7 @@ fun InAppNotificationsScreen(
                         Text(if (isAr) "تحديد كمقروء" else "Mark All Read")
                     }
                     OutlinedButton(
-                        onClick = onClearAll,
+                        onClick = { showClearConfirmDialog = true },
                         enabled = notifications.isNotEmpty(),
                         modifier = Modifier
                             .weight(1f)
@@ -681,10 +750,25 @@ fun InAppNotificationsScreen(
                         Text(if (isAr) "مسح الكل" else "Clear All")
                     }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(NotificationFilterCategory.entries, key = { it.key }) { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = {
+                                Text(if (isAr) cat.titleAr else cat.titleEn)
+                            },
+                            modifier = Modifier.testTag("notif_filter_${cat.key}")
+                        )
+                    }
+                }
             }
         }
 
-        if (notifications.isEmpty()) {
+        if (sortedFiltered.isEmpty()) {
             item {
                 GlassCard {
                     Row(
@@ -699,7 +783,7 @@ fun InAppNotificationsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isAr) "لا توجد إشعارات حالياً" else "No notifications yet",
+                            text = if (isAr) "لا توجد إشعارات في هذا التصنيف" else "No notifications in this category",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -707,13 +791,17 @@ fun InAppNotificationsScreen(
                 }
             }
         } else {
-            items(notifications, key = { it.id }) { item ->
+            items(sortedFiltered, key = { it.id }) { item ->
                 val accent = when (item.type) {
+                    InAppNotificationType.PRAYER -> Color(0xFF059669)
+                    InAppNotificationType.ADHKAR, InAppNotificationType.REMINDER -> Color(0xFF0D9488)
+                    InAppNotificationType.QURAN -> Color(0xFF0284C7)
+                    InAppNotificationType.UPDATE -> Color(0xFF2563EB)
+                    InAppNotificationType.NOORIX_AI -> Color(0xFF7C3AED)
                     InAppNotificationType.ACHIEVEMENT -> Color(0xFF059669)
                     InAppNotificationType.SECURITY -> Color(0xFFDC2626)
                     InAppNotificationType.CHALLENGE -> Color(0xFFEA580C)
-                    InAppNotificationType.UPDATE -> Color(0xFF0284C7)
-                    InAppNotificationType.REMINDER -> MaterialTheme.colorScheme.primary
+                    InAppNotificationType.SYSTEM -> MaterialTheme.colorScheme.primary
                 }
                 GlassCard(
                     containerColor = if (item.isRead) {
@@ -750,11 +838,26 @@ fun InAppNotificationsScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
-                        Text(
-                            text = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(item.timestampMillis)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(item.timestampMillis)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            IconButton(
+                                onClick = { onDeleteNotification(item.id) },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("notif_delete_${item.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = if (isAr) "حذف الإشعار" else "Delete Notification",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(

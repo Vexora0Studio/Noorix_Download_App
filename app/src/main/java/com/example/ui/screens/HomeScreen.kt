@@ -101,6 +101,18 @@ fun HomeScreen(
     onNavigateToNoorixCenter: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToGames: () -> Unit = {},
+    onNavigateToIslamicLife: () -> Unit = {},
+    onNavigateToHadith: () -> Unit = {},
+    onNavigateToRamadanEvents: () -> Unit = {},
+    onNavigateToZakatCharity: () -> Unit = {},
+    onNavigateToLibrary: () -> Unit = {},
+    onNavigateToAcademy: () -> Unit = {},
+    onNavigateToCommunity: () -> Unit = {},
+    onNavigateToQuranCoach: () -> Unit = {},
+    onNavigateToQuranExams: () -> Unit = {},
+    onNavigateToVoiceSearch: () -> Unit = {},
+    onNavigateToQuranGoals: () -> Unit = {},
+    onNavigateToFajrAlarm: () -> Unit = {},
     onRetryPrayers: () -> Unit,
     onSpeakText: (String, String, String) -> Unit
 ) {
@@ -837,6 +849,181 @@ fun HomeScreen(
                     }
                     OutlinedButton(onClick = onNavigateToGames) {
                         Text(if (isAr) "تحدي" else "Challenge", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        // 9. NOORIX v4.0 Ecosystem Shortcuts (strictly after index 7)
+        item {
+            GlassCard(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.testTag("home_v4_ecosystem_card")
+            ) {
+                Text(
+                    text = if (isAr) "منظومة NOORIX v4.0 المتكاملة" else "NOORIX v4.0 Digital Ecosystem",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToIslamicLife,
+                            label = { Text(if (isAr) "حياتي الإسلامية" else "Islamic Life") },
+                            modifier = Modifier.testTag("home_v4_islamic_life_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToHadith,
+                            label = { Text(if (isAr) "الأحاديث الستة" else "Hadith Center") },
+                            modifier = Modifier.testTag("home_v4_hadith_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToRamadanEvents,
+                            label = { Text(if (isAr) "رمضان والمواسم" else "Ramadan & Events") },
+                            modifier = Modifier.testTag("home_v4_ramadan_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToZakatCharity,
+                            label = { Text(if (isAr) "الزكاة والصدقة" else "Zakat & Charity") },
+                            modifier = Modifier.testTag("home_v4_zakat_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToLibrary,
+                            label = { Text(if (isAr) "المكتبة الإسلامية" else "Library") },
+                            modifier = Modifier.testTag("home_v4_library_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToAcademy,
+                            label = { Text(if (isAr) "أكاديمية نوريكس" else "Academy") },
+                            modifier = Modifier.testTag("home_v4_academy_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToCommunity,
+                            label = { Text(if (isAr) "المجتمع" else "Community") },
+                            modifier = Modifier.testTag("home_v4_community_chip")
+                        )
+                    }
+                }
+            }
+        }
+
+        // 10. NOORIX V5.0 AI Quran Coach Spotlight (strictly after index 8)
+        item {
+            GlassCard(
+                onClick = onNavigateToQuranCoach,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                modifier = Modifier.testTag("home_v5_quran_coach_card")
+            ) {
+                Text(
+                    text = if (isAr) "مدرب القرآن والحفظ الذكي v5.0" else "NOORIX V5.0 AI Quran Coach",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (isAr) {
+                        "تتبع فوري للتلاوة، إخفاء الكلمات الذكي، ٧ اختبارات، بحث صوتي وأهداف الحفظ"
+                    } else {
+                        "Live recitation tracking, Smart Hifz, 7 Exams, Voice Search & Goals"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToQuranCoach,
+                            label = { Text(if (isAr) "التلاوة الذكية" else "Live Coach") },
+                            modifier = Modifier.testTag("home_v5_coach_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToQuranExams,
+                            label = { Text(if (isAr) "الاختبارات" else "Exams") },
+                            modifier = Modifier.testTag("home_v5_exams_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToVoiceSearch,
+                            label = { Text(if (isAr) "بحث بالصوت" else "Voice Search") },
+                            modifier = Modifier.testTag("home_v5_search_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToQuranGoals,
+                            label = { Text(if (isAr) "الأهداف والإحصاء" else "Goals") },
+                            modifier = Modifier.testTag("home_v5_goals_chip")
+                        )
+                    }
+                }
+            }
+        }
+
+        // 11. NOORIX V6.2 Smart Fajr Alarm Card (strictly after index 9)
+        item {
+            GlassCard(
+                onClick = onNavigateToFajrAlarm,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f),
+                modifier = Modifier.testTag("home_v62_fajr_alarm_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isAr) "منبه الفجر الذكي v6.2" else "Smart Fajr Alarm Pro v6.2",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (isAr) {
+                                "منبه استيقاظ اختياري مرتبط آلياً بأذان الفجر مع غفوة وأصوات مستقلة"
+                            } else {
+                                "Optional dawn alarm synced with real Fajr solar time, snooze & custom audio"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onNavigateToFajrAlarm,
+                        modifier = Modifier.testTag("home_v62_fajr_alarm_btn")
+                    ) {
+                        Text(if (isAr) "ضبط" else "Open", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,41 +70,65 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.audio.AudioSourceKind
 import com.example.data.model.AdhkarCategory
 import com.example.data.model.AppLanguage
+import com.example.data.repository.IslamicContentProvider
+import com.example.data.repository.formatDateKey
 import com.example.ui.components.ActiveAudioAndTtsBanner
 import com.example.ui.components.IslamicGeometricBackground
 import com.example.ui.components.NoorixSplashOverlay
 import com.example.ui.components.NoorixTopHeader
+import com.example.ui.screens.AdhanSoundSettingsScreen
 import com.example.ui.screens.AdhkarScreen
+import com.example.ui.screens.AdminControlPanelV4Screen
 import com.example.ui.screens.ApkDownloadScreen
 import com.example.ui.screens.AppUpdatesScreen
+import com.example.ui.screens.DailyIslamicLifeScreen
 import com.example.ui.screens.DailyTasksScreen
 import com.example.ui.screens.DownloadCenterScreen
+import com.example.ui.screens.FajrAlarmScreen
 import com.example.ui.screens.FullScreenAdhanOverlay
+import com.example.ui.screens.HadithSunnahScreen
 import com.example.ui.screens.HideMissingWordsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InAppNotificationsScreen
+import com.example.ui.screens.IslamicAcademyScreen
+import com.example.ui.screens.IslamicLibraryScreen
 import com.example.ui.screens.LearningHubScreen
+import com.example.ui.screens.MistakeHistoryScreen
 import com.example.ui.screens.NoorixAiScreen
 import com.example.ui.screens.NoorixCenterScreen
+import com.example.ui.screens.NoorixCommunityScreen
+import com.example.ui.screens.PrayerHealthScreen
 import com.example.ui.screens.PrayerScreen
 import com.example.ui.screens.QiblaScreen
+import com.example.ui.screens.QuranCoachScreen
+import com.example.ui.screens.QuranExamsScreen
 import com.example.ui.screens.QuranGamesScreen
+import com.example.ui.screens.QuranGoalsAnalyticsScreen
 import com.example.ui.screens.QuranMemorizationScreen
 import com.example.ui.screens.QuranScreen
+import com.example.ui.screens.RamadanEventsScreen
 import com.example.ui.screens.SalahLearnScreen
 import com.example.ui.screens.SecurityPrivacyScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SmartNotificationsScreen
+import com.example.ui.screens.TajweedCoachScreen
+import com.example.ui.screens.UserProfileScreen
+import com.example.ui.screens.VoiceQuranSearchScreen
 import com.example.ui.screens.VoiceRecitationScreen
 import com.example.ui.screens.WhatsNewV2Screen
 import com.example.ui.screens.WorshipHubScreen
 import com.example.ui.screens.WuduLearnScreen
+import com.example.ui.screens.ZakatAndCharityScreen
 import com.example.ui.theme.NoorixTheme
 import com.example.ui.viewmodel.NoorixViewModel
+import com.example.ui.viewmodel.PrayerUiState
 import com.example.ui.viewmodel.SurahListUiState
 import com.example.updater.UpdateCheckUiState
 import kotlinx.coroutines.delay
+import java.io.File
 
 @Composable
 fun NoorixAppShell(
@@ -114,6 +139,8 @@ fun NoorixAppShell(
     onRequestNotificationToggle: (Boolean) -> Unit,
     notificationPermissionLauncher: ManagedActivityResultLauncher<String, Boolean>,
     showAnimatedSplash: Boolean = true,
+    pendingLaunchRoute: String? = null,
+    pendingLaunchSeq: Int = 0,
     navController: NavHostController = rememberNavController()
 ) {
     val context = LocalContext.current
@@ -135,6 +162,7 @@ fun NoorixAppShell(
     val audioState by viewModel.audioState.collectAsStateWithLifecycle()
     val ttsState by viewModel.ttsState.collectAsStateWithLifecycle()
     val adhanPreloadState by viewModel.adhanPreloadState.collectAsStateWithLifecycle()
+    val previewingAdhanVoiceId by viewModel.previewingAdhanVoiceId.collectAsStateWithLifecycle()
     val fullScreenAdhanState by viewModel.fullScreenAdhanState.collectAsStateWithLifecycle()
     val apkReleaseState by viewModel.apkReleaseState.collectAsStateWithLifecycle()
 
@@ -174,6 +202,54 @@ fun NoorixAppShell(
     val canInstallPackages by viewModel.updater.canInstallPackages.collectAsStateWithLifecycle()
     val installStatusMessage by viewModel.updater.installStatusMessage.collectAsStateWithLifecycle()
 
+    // NOORIX v4.0 Ecosystem StateFlows
+    val authState by viewModel.v4.authState.collectAsStateWithLifecycle()
+    val isAdminVerified by viewModel.v4.isAdminVerified.collectAsStateWithLifecycle()
+    val prayerCheckIns by viewModel.v4.prayerCheckIns.collectAsStateWithLifecycle()
+    val hadithFavorites by viewModel.v4.hadithFavorites.collectAsStateWithLifecycle()
+    val libraryProgress by viewModel.v4.libraryProgress.collectAsStateWithLifecycle()
+    val academyProgress by viewModel.v4.academyProgress.collectAsStateWithLifecycle()
+    val sadaqahEntries by viewModel.v4.sadaqahEntries.collectAsStateWithLifecycle()
+    val zakatSettings by viewModel.v4.zakatSettings.collectAsStateWithLifecycle()
+    val lastZakatResult by viewModel.v4.lastZakatResult.collectAsStateWithLifecycle()
+    val smartNotifications by viewModel.v4.smartNotifications.collectAsStateWithLifecycle()
+    val cloudAiConfig by viewModel.v4.cloudAiConfig.collectAsStateWithLifecycle()
+    val communityPosts by viewModel.v4.communityPosts.collectAsStateWithLifecycle()
+    val likedPostIds by viewModel.v4.likedPostIds.collectAsStateWithLifecycle()
+    val activePostComments by viewModel.v4.activePostComments.collectAsStateWithLifecycle()
+    val communityMessage by viewModel.v4.communityMessage.collectAsStateWithLifecycle()
+    val profileStatusMessage by viewModel.v4.profileStatusMessage.collectAsStateWithLifecycle()
+    val adminState by viewModel.v4.adminState.collectAsStateWithLifecycle()
+    val selectedAiModel by viewModel.v4.selectedAiModel.collectAsStateWithLifecycle()
+    val aiTelemetry by viewModel.v4.aiTelemetry.collectAsStateWithLifecycle()
+
+    // NOORIX v4.1 Prayer Pro Max & Diagnostics StateFlows
+    val prayerProMaxSettings by viewModel.prayerProMaxSettings.collectAsStateWithLifecycle()
+    val prayerHealthReport by viewModel.prayerHealthReport.collectAsStateWithLifecycle()
+    val serviceAdhanState by viewModel.serviceAdhanState.collectAsStateWithLifecycle()
+
+    // NOORIX v5.0 AI Quran & Memorization Coach StateFlows
+    val coachLiveState by viewModel.quranCoach.liveUiState.collectAsStateWithLifecycle()
+    val coachSpeechState by viewModel.quranCoach.speechState.collectAsStateWithLifecycle()
+    val coachGoals by viewModel.quranCoach.goals.collectAsStateWithLifecycle()
+    val coachMistakes by viewModel.quranCoach.mistakeHistory.collectAsStateWithLifecycle()
+    val coachActiveExam by viewModel.quranCoach.activeExam.collectAsStateWithLifecycle()
+    val coachLastExamResult by viewModel.quranCoach.lastExamResult.collectAsStateWithLifecycle()
+    val coachExamHistory by viewModel.quranCoach.examHistory.collectAsStateWithLifecycle()
+    val coachVoiceSearch by viewModel.quranCoach.voiceSearchState.collectAsStateWithLifecycle()
+    val coachTajweed by viewModel.quranCoach.tajweedState.collectAsStateWithLifecycle()
+    val coachReaderOverlay by viewModel.quranCoach.readerOverlay.collectAsStateWithLifecycle()
+    val coachPrivacyConsent by viewModel.quranCoach.privacyConsent.collectAsStateWithLifecycle()
+    val coachAiRevisionPlan by viewModel.quranCoach.aiRevisionPlanText.collectAsStateWithLifecycle()
+    val coachIsLoadingPlan by viewModel.quranCoach.isLoadingAiPlan.collectAsStateWithLifecycle()
+
+    val todayCheckedPrayers = prayerCheckIns[formatDateKey()].orEmpty()
+    val currentSchedule = (prayerUiState as? PrayerUiState.Success)?.schedule
+    val adhkarCompletedCount = remember(adhkarProgressMap) {
+        IslamicContentProvider.adhkarList.count { (adhkarProgressMap[it.id] ?: 0) >= it.targetCount }
+    }
+    val adhkarTotalCount = IslamicContentProvider.adhkarList.size
+
     val isArabic = preferences.language == AppLanguage.ARABIC
     var splashVisible by remember { mutableStateOf(showAnimatedSplash) }
     LaunchedEffect(showAnimatedSplash) {
@@ -187,6 +263,15 @@ fun NoorixAppShell(
             isOnline = isOnline,
             repoSlug = preferences.githubReleaseRepo
         )
+    }
+    var lastHandledActionRouteSeq by remember { mutableStateOf(0) }
+    LaunchedEffect(pendingLaunchSeq, pendingLaunchRoute) {
+        if (pendingLaunchSeq > lastHandledActionRouteSeq && !pendingLaunchRoute.isNullOrBlank()) {
+            lastHandledActionRouteSeq = pendingLaunchSeq
+            navController.navigate(pendingLaunchRoute) {
+                launchSingleTop = true
+            }
+        }
     }
 
     val lastSurahDisplayName = remember(surahListState, preferences.lastSurahNumber, isArabic) {
@@ -513,6 +598,18 @@ fun NoorixAppShell(
                                                 onNavigateToNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) },
                                                 onNavigateToNotifications = { navigateToDestination(NoorixRoutes.NOTIFICATIONS) },
                                                 onNavigateToGames = { navigateToDestination(NoorixRoutes.QURAN_GAMES) },
+                                                onNavigateToIslamicLife = { navigateToDestination(NoorixRoutes.ISLAMIC_LIFE) },
+                                                onNavigateToHadith = { navigateToDestination(NoorixRoutes.HADITH_SUNNAH) },
+                                                onNavigateToRamadanEvents = { navigateToDestination(NoorixRoutes.RAMADAN_EVENTS) },
+                                                onNavigateToZakatCharity = { navigateToDestination(NoorixRoutes.ZAKAT_CHARITY) },
+                                                onNavigateToLibrary = { navigateToDestination(NoorixRoutes.ISLAMIC_LIBRARY) },
+                                                onNavigateToAcademy = { navigateToDestination(NoorixRoutes.ISLAMIC_ACADEMY) },
+                                                onNavigateToCommunity = { navigateToDestination(NoorixRoutes.COMMUNITY) },
+                                                onNavigateToQuranCoach = { navigateToDestination(NoorixRoutes.QURAN_COACH) },
+                                                onNavigateToQuranExams = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onNavigateToVoiceSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
+                                                onNavigateToQuranGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
+                                                onNavigateToFajrAlarm = { navigateToDestination(NoorixRoutes.FAJR_ALARM) },
                                                 onRetryPrayers = { viewModel.refreshPrayerTimesFromCurrentPrefs() },
                                                 onSpeakText = { label, text, lang ->
                                                     viewModel.speakWithGeminiTts(label, text, lang)
@@ -557,7 +654,9 @@ fun NoorixAppShell(
                                                 notifications = notifications,
                                                 onMarkRead = { viewModel.v2.markNotificationRead(it) },
                                                 onMarkAllRead = { viewModel.v2.markAllNotificationsRead() },
+                                                onDeleteNotification = { viewModel.v2.deleteNotification(it) },
                                                 onClearAll = { viewModel.v2.clearNotifications() },
+                                                onReloadNotifications = { viewModel.v2.reloadNotificationsFromDisk() },
                                                 onOpenRoute = { route ->
                                                     if (route.isNotBlank()) {
                                                         navigateToDestination(route)
@@ -585,7 +684,12 @@ fun NoorixAppShell(
                                                 onOpenAfterPrayerAdhkar = { navigateToDestination(NoorixRoutes.ADHKAR_AFTER_PRAYER) },
                                                 onOpenTasbeeh = { navigateToDestination(NoorixRoutes.TASBEEH) },
                                                 onOpenDailyTasks = { navigateToDestination(NoorixRoutes.DAILY_TASKS) },
-                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) }
+                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) },
+                                                onOpenIslamicLife = { navigateToDestination(NoorixRoutes.ISLAMIC_LIFE) },
+                                                onOpenRamadanEvents = { navigateToDestination(NoorixRoutes.RAMADAN_EVENTS) },
+                                                onOpenZakatCharity = { navigateToDestination(NoorixRoutes.ZAKAT_CHARITY) },
+                                                onOpenSmartNotifications = { navigateToDestination(NoorixRoutes.SMART_NOTIFICATIONS) },
+                                                onOpenFajrAlarm = { navigateToDestination(NoorixRoutes.FAJR_ALARM) }
                                             )
                                         }
 
@@ -601,7 +705,16 @@ fun NoorixAppShell(
                                                 onOpenHideWords = { navigateToDestination(NoorixRoutes.HIDE_WORDS) },
                                                 onOpenVoiceRecitation = { navigateToDestination(NoorixRoutes.VOICE_RECITATION) },
                                                 onOpenQuranGames = { navigateToDestination(NoorixRoutes.QURAN_GAMES) },
-                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) }
+                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) },
+                                                onOpenHadithSunnah = { navigateToDestination(NoorixRoutes.HADITH_SUNNAH) },
+                                                onOpenIslamicLibrary = { navigateToDestination(NoorixRoutes.ISLAMIC_LIBRARY) },
+                                                onOpenIslamicAcademy = { navigateToDestination(NoorixRoutes.ISLAMIC_ACADEMY) },
+                                                onOpenQuranCoach = { navigateToDestination(NoorixRoutes.QURAN_COACH) },
+                                                onOpenQuranExams = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onOpenVoiceQuranSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
+                                                onOpenQuranGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
+                                                onOpenMistakeHistory = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
+                                                onOpenTajweedCoach = { navigateToDestination(NoorixRoutes.TAJWEED_COACH) }
                                             )
                                         }
 
@@ -618,10 +731,14 @@ fun NoorixAppShell(
                                                 sessions = aiSessions,
                                                 activeSessionId = activeAiSessionId,
                                                 responseMode = aiResponseMode,
+                                                selectedModel = selectedAiModel,
+                                                aiTelemetry = aiTelemetry,
                                                 onNewSession = { viewModel.v2.startNewAiSession() },
                                                 onSelectSession = { viewModel.v2.switchAiSession(it) },
                                                 onDeleteSession = { viewModel.v2.deleteAiSession(it) },
+                                                onRenameSession = { id, title -> viewModel.v2.renameAiSession(id, title) },
                                                 onSelectResponseMode = { viewModel.v2.setAiResponseMode(it) },
+                                                onSelectModel = { viewModel.v4.setSelectedAiModel(it) },
                                                 onSendMessage = { prompt, image ->
                                                     viewModel.v2.sendAiMessage(prompt, isOnline, isArabic, image)
                                                 },
@@ -681,7 +798,17 @@ fun NoorixAppShell(
                                                 updateCheckState = updateCheckState,
                                                 onOpenWhatsNew = { navigateToDestination(NoorixRoutes.WHATS_NEW) },
                                                 onOpenApkDownload = { navigateToDestination(NoorixRoutes.APK_DOWNLOAD) },
-                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) }
+                                                onOpenNoorixCenter = { navigateToDestination(NoorixRoutes.NOORIX_CENTER) },
+                                                isSignedIn = authState.isSignedIn,
+                                                userDisplayName = authState.displayName,
+                                                isAdminVerified = isAdminVerified,
+                                                onOpenProfile = { navigateToDestination(NoorixRoutes.PROFILE) },
+                                                onOpenSmartNotifications = { navigateToDestination(NoorixRoutes.SMART_NOTIFICATIONS) },
+                                                onOpenCommunity = { navigateToDestination(NoorixRoutes.COMMUNITY) },
+                                                onOpenAdminPanel = { navigateToDestination(NoorixRoutes.ADMIN_PANEL) },
+                                                onOpenAdhanSoundManager = { navigateToDestination(NoorixRoutes.ADHAN_SETTINGS) },
+                                                onOpenPrayerHealth = { navigateToDestination(NoorixRoutes.PRAYER_HEALTH) },
+                                                onOpenFajrAlarm = { navigateToDestination(NoorixRoutes.FAJR_ALARM) }
                                             )
                                         }
 
@@ -714,40 +841,81 @@ fun NoorixAppShell(
                                                 onTestAdhan = { viewModel.playTestAdhan() },
                                                 onOpenDownloadCenter = { navigateToDestination(NoorixRoutes.DOWNLOADS) },
                                                 onRetry = { viewModel.refreshPrayerTimesFromCurrentPrefs() },
+                                                todayCheckedPrayers = todayCheckedPrayers,
+                                                onTogglePrayerCheckIn = { viewModel.v4.togglePrayerCheckIn(it) },
+                                                onSelectDstOffset = { viewModel.setDstOffsetHours(it) },
+                                                onOpenAdhanSoundManager = { navigateToDestination(NoorixRoutes.ADHAN_SETTINGS) },
+                                                onOpenPrayerHealth = { navigateToDestination(NoorixRoutes.PRAYER_HEALTH) },
                                                 initialFocusAdhan = false,
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
 
                                         composable(NoorixRoutes.ADHAN_SETTINGS) {
-                                            PrayerScreen(
+                                            AdhanSoundSettingsScreen(
                                                 preferences = preferences,
+                                                isOnline = isOnline,
                                                 storageSummary = storageSummary,
-                                                canScheduleExactAlarms = canScheduleExactAlarms,
-                                                prayerUiState = prayerUiState,
-                                                nextPrayer = nextPrayer,
+                                                audioState = audioState,
+                                                previewingVoiceId = previewingAdhanVoiceId,
                                                 adhanPreloadState = adhanPreloadState,
-                                                locationStatusMessage = locationStatusMessage,
-                                                onRequestGpsLocation = onRequestLocation,
-                                                onSelectCityPreset = { viewModel.selectPresetCity(it) },
-                                                onSearchCity = { city, country ->
-                                                    viewModel.searchManualCity(city, country)
-                                                },
-                                                onSelectMethod = { viewModel.setCalculationMethod(it) },
-                                                onSelectAsrSchool = { viewModel.setAsrSchool(it) },
+                                                canScheduleExactAlarms = canScheduleExactAlarms,
+                                                proMaxSettings = prayerProMaxSettings,
+                                                prayerHealthReport = prayerHealthReport,
                                                 onSelectAdhanVoice = { viewModel.setAdhanVoice(it) },
+                                                onPreviewAdhanVoice = { viewModel.previewAdhanVoice(it) },
+                                                onStopAdhanPreview = { viewModel.stopAdhanPreview() },
+                                                onTestFullScreenAdhan = { viewModel.playTestAdhan(forcePrayerMode = true) },
                                                 onSetAdhanVolume = { viewModel.setAdhanVolume(it) },
                                                 onSetAdhanMuted = { viewModel.setAdhanMuted(it) },
                                                 onTogglePrayerAdhan = { prayer, enabled ->
                                                     viewModel.setPrayerAdhanEnabled(prayer, enabled)
                                                 },
-                                                onToggleNotifications = onRequestNotificationToggle,
+                                                onTogglePrayerNotifications = onRequestNotificationToggle,
                                                 onRequestExactAlarmPermission = requestExactAlarm,
                                                 onUnlockAndPreloadAdhan = { viewModel.unlockAndPreloadAdhan() },
-                                                onTestAdhan = { viewModel.playTestAdhan() },
+                                                onDownloadAdhanVoice = { viewModel.downloadAdhanVoice(it) },
                                                 onOpenDownloadCenter = { navigateToDestination(NoorixRoutes.DOWNLOADS) },
-                                                onRetry = { viewModel.refreshPrayerTimesFromCurrentPrefs() },
-                                                initialFocusAdhan = true,
+                                                onSelectSoundMode = { viewModel.setAdhanSoundMode(it) },
+                                                onToggleVibration = { viewModel.setAdhanVibrationEnabled(it) },
+                                                onToggleLockScreenVisibility = { viewModel.setLockScreenVisibility(it) },
+                                                onToggleLockScreenPrivacyMinimal = { viewModel.setLockScreenPrivacyMinimal(it) },
+                                                onSelectPreReminder = { prayer, mins ->
+                                                    viewModel.setPerPrayerPreReminder(prayer, mins)
+                                                },
+                                                onTogglePerPrayerMode = { prayer, enabled ->
+                                                    viewModel.setPerPrayerModeEnabled(prayer, enabled)
+                                                },
+                                                onToggleGlobalPrayerMode = { viewModel.setPrayerModeGlobalEnabled(it) },
+                                                onSelectPrayerModeBackground = { viewModel.setPrayerModeBackground(it) },
+                                                onSelectPrayerModeDuration = { viewModel.setPrayerModeDuration(it) },
+                                                onOpenPrayerHealth = { navigateToDestination(NoorixRoutes.PRAYER_HEALTH) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.PRAYER_HEALTH) {
+                                            LaunchedEffect(Unit) {
+                                                viewModel.refreshPrayerHealthReport(deepVerify = false)
+                                            }
+                                            PrayerHealthScreen(
+                                                preferences = preferences,
+                                                report = prayerHealthReport,
+                                                serviceAdhanState = serviceAdhanState,
+                                                onRunFullDiagnostic = { viewModel.runFullDiagnosticTest() },
+                                                onSendInstantTestNotification = { viewModel.sendInstantTestNotification() },
+                                                onTestBackgroundAdhanService = { viewModel.testBackgroundAdhanService() },
+                                                onStopBackgroundAdhan = { viewModel.stopAdhanPlayback() },
+                                                onRequestExactAlarmPermission = requestExactAlarm,
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.FAJR_ALARM) {
+                                            FajrAlarmScreen(
+                                                controller = viewModel.fajrAlarm,
+                                                preferences = preferences,
+                                                onRequestExactAlarmPermission = requestExactAlarm,
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -800,6 +968,16 @@ fun NoorixAppShell(
                                                 quranTracker = quranTracker,
                                                 surahAyahCounts = surahAyahCounts,
                                                 onToggleSurahCompleted = { viewModel.toggleSurahCompleted(it) },
+                                                onToggleNightComfort = { viewModel.setNightComfortReader(it) },
+                                                readerOverlay = coachReaderOverlay,
+                                                onToggleReaderInlineHide = { en, frac -> viewModel.quranCoach.setReaderInlineHide(en, frac) },
+                                                onToggleRevealReaderWord = { viewModel.quranCoach.toggleRevealReaderWord(it) },
+                                                onSetReaderLoopRange = { en, from, to, rep -> viewModel.quranCoach.setReaderLoopRange(en, from, to, rep) },
+                                                onOpenVoiceQuranSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
+                                                onOpenCoachForSurah = { surahNum ->
+                                                    viewModel.quranCoach.selectCoachSurah(surahNum, 1, null, isOnline, isArabic)
+                                                    navigateToDestination(NoorixRoutes.QURAN_COACH)
+                                                },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -838,6 +1016,16 @@ fun NoorixAppShell(
                                                 quranTracker = quranTracker,
                                                 surahAyahCounts = surahAyahCounts,
                                                 onToggleSurahCompleted = { viewModel.toggleSurahCompleted(it) },
+                                                onToggleNightComfort = { viewModel.setNightComfortReader(it) },
+                                                readerOverlay = coachReaderOverlay,
+                                                onToggleReaderInlineHide = { en, frac -> viewModel.quranCoach.setReaderInlineHide(en, frac) },
+                                                onToggleRevealReaderWord = { viewModel.quranCoach.toggleRevealReaderWord(it) },
+                                                onSetReaderLoopRange = { en, from, to, rep -> viewModel.quranCoach.setReaderLoopRange(en, from, to, rep) },
+                                                onOpenVoiceQuranSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
+                                                onOpenCoachForSurah = { surahNum ->
+                                                    viewModel.quranCoach.selectCoachSurah(surahNum, 1, null, isOnline, isArabic)
+                                                    navigateToDestination(NoorixRoutes.QURAN_COACH)
+                                                },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -967,6 +1155,9 @@ fun NoorixAppShell(
                                                 onSubmitSelfAssessment = { viewModel.v2.submitManualSelfAssessment(it, isArabic) },
                                                 onOpenHideWordsScreen = { navigateToDestination(NoorixRoutes.HIDE_WORDS) },
                                                 onOpenVoiceRecitationScreen = { navigateToDestination(NoorixRoutes.VOICE_RECITATION) },
+                                                onOpenAiCoachScreen = { navigateToDestination(NoorixRoutes.QURAN_COACH) },
+                                                onOpenExamsScreen = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onOpenMistakeHistoryScreen = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -1138,17 +1329,377 @@ fun NoorixAppShell(
                                                 onNavigateToAdhkar = { navigateToDestination(NoorixRoutes.ADHKAR) }
                                             )
                                         }
+
+                                        // --- NOORIX v4.0 ECOSYSTEM SCREENS ---
+                                        composable(NoorixRoutes.ISLAMIC_LIFE) {
+                                            DailyIslamicLifeScreen(
+                                                preferences = preferences,
+                                                todayPrayersCount = todayCheckedPrayers.size,
+                                                adhkarCompletedCount = adhkarCompletedCount,
+                                                adhkarTotalCount = adhkarTotalCount,
+                                                quranTracker = quranTracker,
+                                                khatmahPercent = khatmahPercent,
+                                                dailyTasksPercent = dailyTasksSnapshot.todayCompletionPercent(),
+                                                streakDays = dailyTasksSnapshot.currentStreakDays(),
+                                                onOpenPrayers = { navigateToDestination(NoorixRoutes.PRAYERS) },
+                                                onOpenQuran = { navigateToDestination(NoorixRoutes.QURAN) },
+                                                onOpenAdhkar = { navigateToDestination(NoorixRoutes.ADHKAR) },
+                                                onOpenRamadanEvents = { navigateToDestination(NoorixRoutes.RAMADAN_EVENTS) },
+                                                onOpenZakatCharity = { navigateToDestination(NoorixRoutes.ZAKAT_CHARITY) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.RAMADAN_EVENTS) {
+                                            RamadanEventsScreen(
+                                                preferences = preferences,
+                                                schedule = currentSchedule,
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.ZAKAT_CHARITY) {
+                                            ZakatAndCharityScreen(
+                                                preferences = preferences,
+                                                zakatSettings = zakatSettings,
+                                                lastResult = lastZakatResult,
+                                                sadaqahEntries = sadaqahEntries,
+                                                onComputeZakat = { viewModel.v4.computeZakat(it) },
+                                                onUpdateCurrency = { viewModel.v4.updateZakatCurrency(it) },
+                                                onAddSadaqah = { amount, cat, note ->
+                                                    viewModel.v4.addSadaqahEntry(amount, cat, note, isArabic)
+                                                },
+                                                onDeleteSadaqah = { viewModel.v4.deleteSadaqahEntry(it) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.HADITH_SUNNAH) {
+                                            HadithSunnahScreen(
+                                                preferences = preferences,
+                                                favoriteIds = hadithFavorites,
+                                                onToggleFavorite = { viewModel.v4.toggleHadithFavorite(it) },
+                                                onSpeakText = { label, text, lang ->
+                                                    viewModel.speakWithGeminiTts(label, text, lang)
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.ISLAMIC_LIBRARY) {
+                                            IslamicLibraryScreen(
+                                                preferences = preferences,
+                                                libraryProgress = libraryProgress,
+                                                onMarkArticleRead = { viewModel.v4.markArticleRead(it) },
+                                                onToggleArticleBookmark = { viewModel.v4.toggleArticleBookmark(it) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.ISLAMIC_ACADEMY) {
+                                            IslamicAcademyScreen(
+                                                preferences = preferences,
+                                                academyProgress = academyProgress,
+                                                onSubmitLessonQuiz = { course, lessonId, selectedIdx ->
+                                                    viewModel.v4.submitAcademyLessonQuiz(course, lessonId, selectedIdx)
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.COMMUNITY) {
+                                            key(authState.uid) {
+                                                NoorixCommunityScreen(
+                                                    preferences = preferences,
+                                                    authState = authState,
+                                                    cloudAiConfig = cloudAiConfig,
+                                                    posts = communityPosts,
+                                                    likedPostIds = likedPostIds,
+                                                    activePostComments = activePostComments,
+                                                    statusMessage = communityMessage,
+                                                    onSignIn = { actCtx ->
+                                                        viewModel.v4.signInWithGoogle(
+                                                            activityContext = actCtx,
+                                                            isArabic = isArabic,
+                                                            preferredLanguageCode = preferences.language.code,
+                                                            khatmahPct = khatmahPercent,
+                                                            totalXp = gamesProgress.totalPoints,
+                                                            streakDays = dailyTasksSnapshot.currentStreakDays()
+                                                        )
+                                                    },
+                                                    onCreatePost = { cat, title, body ->
+                                                        viewModel.v4.createCommunityPost(cat, title, body, isArabic)
+                                                    },
+                                                    onDeleteOwnPost = { viewModel.v4.deleteOwnCommunityPost(it) },
+                                                    onToggleLike = { viewModel.v4.toggleLikePost(it) },
+                                                    onLoadComments = { viewModel.v4.loadCommentsForPost(it) },
+                                                    onAddComment = { postId, body ->
+                                                        viewModel.v4.addCommentToPost(postId, body, isArabic)
+                                                    },
+                                                    onReportPost = { postId, reason ->
+                                                        viewModel.v4.reportPost(postId, reason, isArabic)
+                                                    },
+                                                    onClearMessage = { viewModel.v4.clearCommunityMessage() },
+                                                    onBack = { navController.popBackStack() }
+                                                )
+                                            }
+                                        }
+
+                                        composable(NoorixRoutes.PROFILE) {
+                                            key(authState.uid) {
+                                                UserProfileScreen(
+                                                    preferences = preferences,
+                                                    authState = authState,
+                                                    isAdminVerified = isAdminVerified,
+                                                    khatmahPercent = khatmahPercent,
+                                                    totalXp = gamesProgress.totalPoints,
+                                                    streakDays = dailyTasksSnapshot.currentStreakDays(),
+                                                    certificatesCount = academyProgress.certificates.size,
+                                                    statusMessage = profileStatusMessage,
+                                                    onSignIn = { actCtx ->
+                                                        viewModel.v4.signInWithGoogle(
+                                                            activityContext = actCtx,
+                                                            isArabic = isArabic,
+                                                            preferredLanguageCode = preferences.language.code,
+                                                            khatmahPct = khatmahPercent,
+                                                            totalXp = gamesProgress.totalPoints,
+                                                            streakDays = dailyTasksSnapshot.currentStreakDays()
+                                                        )
+                                                    },
+                                                    onSignOut = { viewModel.v4.signOut() },
+                                                    onSyncNow = {
+                                                        viewModel.v4.syncProfileAndDailyLifeNow(
+                                                            isArabic = isArabic,
+                                                            preferredLanguageCode = preferences.language.code,
+                                                            khatmahPct = khatmahPercent,
+                                                            totalXp = gamesProgress.totalPoints,
+                                                            streakDays = dailyTasksSnapshot.currentStreakDays(),
+                                                            adhkarCompletedCount = adhkarCompletedCount,
+                                                            quranPagesRead = quranTracker.pagesReadToday
+                                                        )
+                                                    },
+                                                    onExportBackupJson = {
+                                                        viewModel.v4.exportBackupJson(
+                                                            khatmahPct = khatmahPercent,
+                                                            totalXp = gamesProgress.totalPoints,
+                                                            streakDays = dailyTasksSnapshot.currentStreakDays()
+                                                        )
+                                                    },
+                                                    onDeleteAllAccountAndLocalData = {
+                                                        viewModel.clearAllLocalAndCloudAccountData(isArabic)
+                                                    },
+                                                    onClearStatus = { viewModel.v4.clearProfileStatus() },
+                                                    onOpenAdminPanel = { navigateToDestination(NoorixRoutes.ADMIN_PANEL) },
+                                                    onBack = { navController.popBackStack() }
+                                                )
+                                            }
+                                        }
+
+                                        composable(NoorixRoutes.SMART_NOTIFICATIONS) {
+                                            SmartNotificationsScreen(
+                                                preferences = preferences,
+                                                settings = smartNotifications,
+                                                onUpdateSettings = { next ->
+                                                    viewModel.v4.updateSmartNotifications(
+                                                        next = next,
+                                                        language = preferences.language,
+                                                        dailyTasksReminderEnabled = dailyTasksSnapshot.reminderEnabled,
+                                                        dailyTasksHour = dailyTasksSnapshot.reminderHour,
+                                                        dailyTasksMinute = dailyTasksSnapshot.reminderMinute,
+                                                        encouragingEnabled = encouragingRemindersEnabled
+                                                    )
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.ADMIN_PANEL) {
+                                            key(authState.uid) {
+                                                AdminControlPanelV4Screen(
+                                                    preferences = preferences,
+                                                    isAdminVerified = isAdminVerified,
+                                                    adminState = adminState,
+                                                    cloudAiConfig = cloudAiConfig,
+                                                    onRefresh = { viewModel.v4.loadAdminDashboard() },
+                                                    onToggleUserBan = { uid, role, nextBanned ->
+                                                        viewModel.v4.adminToggleUserBan(uid, role, nextBanned)
+                                                    },
+                                                    onSetUserRole = { uid, nextRole, banned ->
+                                                        viewModel.v4.adminSetUserRole(uid, nextRole, banned)
+                                                    },
+                                                    onSaveAiConfig = { cfg ->
+                                                        viewModel.v4.adminSaveAiConfig(cfg, isArabic)
+                                                    },
+                                                    onPublishRelease = { vName, vCode, tAr, tEn, nAr, nEn, url, mandatory ->
+                                                        viewModel.v4.adminPublishRelease(
+                                                            vName, vCode, tAr, tEn, nAr, nEn, url, mandatory, isArabic
+                                                        )
+                                                    },
+                                                    onResolveReport = { rId, postId, hide, dismiss ->
+                                                        viewModel.v4.adminResolveReport(rId, postId, hide, dismiss)
+                                                    },
+                                                    onSetPostStatus = { postId, status ->
+                                                        viewModel.v4.adminSetPostStatus(postId, status)
+                                                    },
+                                                    onBack = { navController.popBackStack() }
+                                                )
+                                            }
+                                        }
+
+                                        // --- NOORIX V5.0 AI QURAN & MEMORIZATION COACH SCREENS ---
+                                        composable(NoorixRoutes.QURAN_COACH) {
+                                            QuranCoachScreen(
+                                                preferences = preferences,
+                                                liveState = coachLiveState,
+                                                speechState = coachSpeechState,
+                                                privacyConsent = coachPrivacyConsent,
+                                                recordingState = recordingState,
+                                                onSelectSurah = { viewModel.quranCoach.selectCoachSurah(it, 1, null, isOnline, isArabic) },
+                                                onSetAyahRange = { s, e -> viewModel.quranCoach.setCoachAyahRange(s, e) },
+                                                onStartLiveTracking = { viewModel.quranCoach.startLiveTracking(isArabic) },
+                                                onPauseLiveTracking = { viewModel.quranCoach.pauseLiveTracking() },
+                                                onResumeLiveTracking = { viewModel.quranCoach.resumeLiveTracking(isArabic) },
+                                                onStopAndSaveSession = { path -> viewModel.quranCoach.stopLiveTrackingAndSaveSession(isArabic, path) },
+                                                onStartPrivateRecording = { viewModel.v2.startPrivateRecording(isArabic) },
+                                                onStopPrivateRecording = { viewModel.v2.stopPrivateRecording() },
+                                                onSubmitManualTranscript = { text ->
+                                                    viewModel.quranCoach.processLiveTranscript(text, isArabic = isArabic, recordStatsOnFinal = true)
+                                                },
+                                                onSetConfidenceThreshold = { viewModel.quranCoach.setConfidenceThreshold(it) },
+                                                onToggleSmartMemorization = { viewModel.quranCoach.setSmartMemorizationMode(it) },
+                                                onSetHideMode = { viewModel.quranCoach.setHideMode(it) },
+                                                onSetHidePercentage = { viewModel.quranCoach.setHidePercentage(it) },
+                                                onToggleManualHideToken = { viewModel.quranCoach.toggleManualHideToken(it) },
+                                                onRevealHint = { viewModel.quranCoach.revealHintForToken(it) },
+                                                onRevealNextWord = { viewModel.quranCoach.revealNextWord() },
+                                                onRevealNextAyah = { viewModel.quranCoach.revealNextAyah() },
+                                                onRevealAll = { viewModel.quranCoach.revealAllHiddenWords() },
+                                                onReshuffleHidden = { viewModel.quranCoach.reshuffleHiddenWords() },
+                                                onMarkRangeMemorized = { summary, s, e -> viewModel.quranCoach.markAyahsMemorized(summary, s, e) },
+                                                onToggleAudioConsent = { viewModel.quranCoach.setSaveMistakeAudioConsent(it) },
+                                                onToggleAiCoachConsent = { viewModel.quranCoach.setAllowAiCoachContextConsent(it) },
+                                                onOpenExams = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onOpenVoiceSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
+                                                onOpenGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
+                                                onOpenMistakeHistory = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
+                                                onOpenTajweedCoach = { navigateToDestination(NoorixRoutes.TAJWEED_COACH) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.QURAN_EXAMS) {
+                                            QuranExamsScreen(
+                                                preferences = preferences,
+                                                availableSurahs = coachLiveState.availableSurahs,
+                                                activeExam = coachActiveExam,
+                                                lastResult = coachLastExamResult,
+                                                examHistory = coachExamHistory,
+                                                onStartExam = { type, sNum, juz, sAyah, eAyah ->
+                                                    viewModel.quranCoach.startExam(type, sNum, juz, sAyah, eAyah)
+                                                },
+                                                onSubmitExamResponse = { text ->
+                                                    viewModel.quranCoach.submitExamResponse(text, isArabic = isArabic)
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.VOICE_QURAN_SEARCH) {
+                                            VoiceQuranSearchScreen(
+                                                preferences = preferences,
+                                                searchState = coachVoiceSearch,
+                                                speechState = coachSpeechState,
+                                                onQueryChange = { viewModel.quranCoach.searchQuranByVoiceOrText(it, isOnline, isArabic) },
+                                                onStartVoiceSearch = { viewModel.quranCoach.startVoiceSearchListening(isOnline, isArabic) },
+                                                onStopVoiceSearch = { viewModel.quranCoach.stopVoiceSearchListening() },
+                                                onOpenInReader = { sNum ->
+                                                    navigateToDestination(NoorixRoutes.QURAN)
+                                                    viewModel.openSurah(sNum)
+                                                },
+                                                onPracticeInCoach = { sNum, aNum ->
+                                                    viewModel.quranCoach.selectCoachSurah(sNum, aNum, aNum + 2, isOnline, isArabic)
+                                                    navigateToDestination(NoorixRoutes.QURAN_COACH)
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.QURAN_GOALS_ANALYTICS) {
+                                            QuranGoalsAnalyticsScreen(
+                                                preferences = preferences,
+                                                goals = coachGoals,
+                                                availableSurahs = coachLiveState.availableSurahs,
+                                                privacyConsent = coachPrivacyConsent,
+                                                aiRevisionPlanText = coachAiRevisionPlan,
+                                                isLoadingAiPlan = coachIsLoadingPlan,
+                                                onUpdateTargets = { d, w -> viewModel.quranCoach.updateDailyAndWeeklyTargets(d, w) },
+                                                onToggleSurahGoal = { viewModel.quranCoach.toggleTargetSurahGoal(it) },
+                                                onToggleJuzGoal = { viewModel.quranCoach.toggleTargetJuzGoal(it) },
+                                                onAddCustomPlan = { title, s, start, end, daily ->
+                                                    viewModel.quranCoach.addCustomMemorizationPlan(title, s, start, end, daily)
+                                                },
+                                                onRequestAiPlan = { viewModel.quranCoach.generateAiRevisionPlan(isOnline, isArabic) },
+                                                onToggleAiConsent = { viewModel.quranCoach.setAllowAiCoachContextConsent(it) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.MISTAKE_HISTORY) {
+                                            MistakeHistoryScreen(
+                                                preferences = preferences,
+                                                mistakes = coachMistakes,
+                                                onPracticeMistake = { entry ->
+                                                    viewModel.quranCoach.markMistakePracticed(entry.id)
+                                                    viewModel.quranCoach.selectCoachSurah(entry.surahNumber, entry.ayahNumber, entry.ayahNumber + 1, isOnline, isArabic)
+                                                    navigateToDestination(NoorixRoutes.QURAN_COACH)
+                                                },
+                                                onDeleteMistake = { viewModel.quranCoach.deleteMistakeEntry(it) },
+                                                onClearAllMistakes = { viewModel.quranCoach.clearAllMistakes() },
+                                                onPlayMistakeAudio = { path ->
+                                                    val f = File(path)
+                                                    if (f.exists()) {
+                                                        viewModel.audioPlayer.playUrl(
+                                                            url = "",
+                                                            kind = AudioSourceKind.QURAN,
+                                                            title = if (isArabic) "مراجعة تسجيل خطأ" else "Mistake Replay",
+                                                            subtitle = "NOORIX V5.0",
+                                                            volume = preferences.adhanVolume,
+                                                            isMuted = false,
+                                                            repeat = false,
+                                                            localFile = f
+                                                        )
+                                                    }
+                                                },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
+
+                                        composable(NoorixRoutes.TAJWEED_COACH) {
+                                            TajweedCoachScreen(
+                                                preferences = preferences,
+                                                availableSurahs = coachLiveState.availableSurahs,
+                                                tajweedState = coachTajweed,
+                                                privacyConsent = coachPrivacyConsent,
+                                                onSelectSurahAyah = { s, a -> viewModel.quranCoach.selectTajweedAyah(s, a) },
+                                                onPlayReciterAyah = { detail, idx -> viewModel.playAyah(detail, idx) },
+                                                onToggleAiConsent = { viewModel.quranCoach.setAllowAiCoachContextConsent(it) },
+                                                onRequestAiTajweedExplanation = { viewModel.quranCoach.requestAiTajweedExplanation(isOnline, isArabic) },
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Full-Screen Mosque Adhan Screen Overlay
+                    // Full-Screen Mosque Adhan Screen Overlay (NOORIX PRAYER MODE)
                     FullScreenAdhanOverlay(
                         adhanState = fullScreenAdhanState,
                         preferences = preferences,
                         audioState = audioState,
+                        proMaxSettings = prayerProMaxSettings,
+                        serviceAdhanState = serviceAdhanState,
                         onSetVolume = { viewModel.setAdhanVolume(it) },
                         onSetMuted = { viewModel.setAdhanMuted(it) },
                         onStopAdhan = { viewModel.stopAdhanPlayback() },

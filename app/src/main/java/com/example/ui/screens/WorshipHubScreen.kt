@@ -18,13 +18,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccessTimeFilled
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +69,12 @@ fun WorshipHubScreen(
     onOpenAfterPrayerAdhkar: () -> Unit,
     onOpenTasbeeh: () -> Unit,
     onOpenDailyTasks: () -> Unit,
-    onOpenNoorixCenter: () -> Unit = {}
+    onOpenNoorixCenter: () -> Unit = {},
+    onOpenIslamicLife: () -> Unit = {},
+    onOpenRamadanEvents: () -> Unit = {},
+    onOpenZakatCharity: () -> Unit = {},
+    onOpenSmartNotifications: () -> Unit = {},
+    onOpenFajrAlarm: () -> Unit = {}
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
 
@@ -372,6 +381,86 @@ fun WorshipHubScreen(
                     }
                 }
             }
+        }
+
+        // NOORIX v4.0 Worship Modules (strictly after index 6)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                WorshipFeatureCard(
+                    icon = Icons.Filled.Dashboard,
+                    title = if (isAr) "حياتي الإسلامية اليومية" else "Daily Islamic Life",
+                    subtitle = if (isAr) "لوحة الصلوات والأذكار والقرآن والصيام" else "Unified Prayer, Quran & Fasting tracker",
+                    badge = "v4.0",
+                    accent = Color(0xFF0284C7),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("worship_card_islamic_life"),
+                    onClick = onOpenIslamicLife
+                )
+                WorshipFeatureCard(
+                    icon = Icons.Filled.CalendarMonth,
+                    title = if (isAr) "رمضان والمواسم الهجرية" else "Ramadan & Hijri Events",
+                    subtitle = if (isAr) "العد التنازلي والإفطار والسحور" else "Countdowns, Iftar & Suhoor guidance",
+                    badge = if (isAr) "هجري" else "Hijri",
+                    accent = Color(0xFF0D9488),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("worship_card_ramadan_events"),
+                    onClick = onOpenRamadanEvents
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                WorshipFeatureCard(
+                    icon = Icons.Filled.VolunteerActivism,
+                    title = if (isAr) "مركز الزكاة والصدقات" else "Zakat & Charity Center",
+                    subtitle = if (isAr) "حاسبة النصاب 85جم وسجل الصدقات" else "Nisab calculator & Sadaqah tracker",
+                    badge = "2.5%",
+                    accent = Color(0xFFC59632),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("worship_card_zakat_charity"),
+                    onClick = onOpenZakatCharity
+                )
+                WorshipFeatureCard(
+                    icon = Icons.Filled.Notifications,
+                    title = if (isAr) "التنبيهات الذكية والهدوء" else "Smart Alerts & DND",
+                    subtitle = if (isAr) "تخصيص التنبيهات وساعات عدم الإزعاج" else "Category alerts & quiet hours",
+                    badge = "DND",
+                    accent = Color(0xFF4F46E5),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("worship_card_smart_notifications"),
+                    onClick = onOpenSmartNotifications
+                )
+            }
+        }
+
+        // NOORIX v6.2 Smart Fajr Alarm Pro (strictly after index 9)
+        item {
+            WorshipFeatureCard(
+                icon = Icons.Filled.WbTwilight,
+                title = if (isAr) "منبه الفجر الذكي" else "Smart Fajr Alarm Pro",
+                subtitle = if (isAr) {
+                    "استيقاظ تلقائي قبل الفجر أو عنده مع غفوة وشاشة قفل"
+                } else {
+                    "Solar-synced wake-up alarm, custom tones, snooze & diagnostics"
+                },
+                badge = "v6.2",
+                accent = Color(0xFF0F766E),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("worship_card_fajr_alarm"),
+                onClick = onOpenFajrAlarm
+            )
         }
 
         item {

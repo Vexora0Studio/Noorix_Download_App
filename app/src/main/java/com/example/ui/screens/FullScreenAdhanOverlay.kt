@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -40,6 +42,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -47,19 +50,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +71,9 @@ import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
 import com.example.data.model.AppLanguage
 import com.example.data.model.UserPreferences
+import com.example.notifications.PrayerProMaxSettings
+import com.example.notifications.PrayerRugBackground
+import com.example.notifications.ServiceAdhanState
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.viewmodel.FullScreenAdhanState
@@ -77,11 +83,19 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Optional "NOORIX PRAYER MODE" full-screen sanctuary experience.
+ * Displays the user's selected Prayer Rug background, emerald/gold translucent scrims,
+ * live digital clock (HH:mm:ss), prayer details, calm Ayah reminder, configurable auto-close timer,
+ * and Stop Adhan / Close / Qibla / Quran controls.
+ */
 @Composable
 fun FullScreenAdhanOverlay(
     adhanState: FullScreenAdhanState,
     preferences: UserPreferences,
     audioState: AudioPlaybackState,
+    proMaxSettings: PrayerProMaxSettings = PrayerProMaxSettings(),
+    serviceAdhanState: ServiceAdhanState = ServiceAdhanState(),
     onSetVolume: (Float) -> Unit,
     onSetMuted: (Boolean) -> Unit,
     onStopAdhan: () -> Unit,
@@ -101,15 +115,28 @@ fun FullScreenAdhanOverlay(
         val isAr = preferences.language == AppLanguage.ARABIC
         var showVolumeControls by remember { mutableStateOf(false) }
         var liveClockText by remember { mutableStateOf(formatCurrentTime()) }
+        val totalAutoCloseSeconds = proMaxSettings.prayerModeDurationSeconds
+        var remainingSeconds by remember(adhanState.isVisible, totalAutoCloseSeconds) {
+            mutableIntStateOf(totalAutoCloseSeconds)
+        }
 
-        LaunchedEffect(adhanState.isVisible) {
+        LaunchedEffect(adhanState.isVisible, totalAutoCloseSeconds) {
+            if (!adhanState.isVisible) return@LaunchedEffect
+            remainingSeconds = totalAutoCloseSeconds
             while (adhanState.isVisible) {
                 liveClockText = formatCurrentTime()
                 delay(1000L)
+                if (totalAutoCloseSeconds > 0) {
+                    remainingSeconds = (remainingSeconds - 1).coerceAtLeast(0)
+                    if (remainingSeconds == 0) {
+                        onDismiss()
+                        break
+                    }
+                }
             }
         }
 
-        val infiniteTransition = rememberInfiniteTransition(label = "adhanAura")
+        val infiniteTransition = rememberInfiniteTransition(label = "prayerModeAura")
         val pulseScale by infiniteTransition.animateFloat(
             initialValue = 0.94f,
             targetValue = 1.08f,
@@ -129,181 +156,60 @@ fun FullScreenAdhanOverlay(
             label = "outerPulse"
         )
 
-        val skyBrush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF071A30),
-                Color(0xFF0E345A),
-                Color(0xFF1D6296),
-                Color(0xFF5FA8D3)
-            )
-        )
-
-        val isAudioPlaying = audioState.kind == AudioSourceKind.ADHAN &&
-            (audioState.isPlaying || audioState.isPreparing)
+        val selectedRug = PrayerRugBackground.fromId(proMaxSettings.prayerModeBackgroundId)
+        val isAudioPlaying = (audioState.kind == AudioSourceKind.ADHAN &&
+            (audioState.isPlaying || audioState.isPreparing)) || serviceAdhanState.isActive
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(skyBrush)
                 .testTag("full_screen_adhan_overlay")
         ) {
-            // Custom Mosque Silhouette & Atmospheric Rings Canvas
+            // Photorealistic Islamic Prayer Rug Background
+            Image(
+                painter = painterResource(id = selectedRug.drawableResId),
+                contentDescription = if (isAr) selectedRug.titleAr else selectedRug.titleEn,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Calm Deep Emerald & Warm Gold Scrim Overlay for high contrast & serenity
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xD9051F18),
+                                Color(0x99064E3B),
+                                Color(0x883D2B0D),
+                                Color(0xEB041510)
+                            )
+                        )
+                    )
+            )
+
+            // Subtle Concentric Gold & Emerald Sanctuary Halo behind clock
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-
-                // Soft decorative stars
-                val starPoints = listOf(
-                    0.15f to 0.14f, 0.28f to 0.22f, 0.72f to 0.12f,
-                    0.85f to 0.20f, 0.42f to 0.10f, 0.62f to 0.25f,
-                    0.12f to 0.34f, 0.89f to 0.35f
-                )
-                starPoints.forEach { (px, py) ->
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.38f),
-                        radius = 2.dp.toPx(),
-                        center = Offset(w * px, h * py)
-                    )
-                }
-
-                // Concentric glowing circles around the digital clock area
-                val clockCenter = Offset(w / 2f, h * 0.33f)
-                val baseRadius = w * 0.26f
+                val center = Offset(size.width / 2f, size.height * 0.35f)
+                val baseRadius = size.width * 0.27f
                 drawCircle(
-                    color = Color(0xFF7DD3FC).copy(alpha = 0.12f),
+                    color = Color(0xFFFBBF24).copy(alpha = 0.14f),
                     radius = baseRadius * 1.45f * outerPulse,
-                    center = clockCenter
+                    center = center
                 )
                 drawCircle(
-                    color = Color(0xFFBAE6FD).copy(alpha = 0.18f),
-                    radius = baseRadius * 1.18f * pulseScale,
-                    center = clockCenter
+                    color = Color(0xFF10B981).copy(alpha = 0.18f),
+                    radius = baseRadius * 1.16f * pulseScale,
+                    center = center
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.14f),
+                    color = Color.White.copy(alpha = 0.08f),
                     radius = baseRadius * 0.88f,
-                    center = clockCenter
-                )
-
-                // Left & Right Minarets
-                val mosqueBaseY = h * 0.72f
-                val domeCenterX = w / 2f
-                val domeWidth = w * 0.54f
-
-                fun drawMinaret(cx: Float, minaretHeight: Float) {
-                    val mw = w * 0.065f
-                    val topY = mosqueBaseY - minaretHeight
-                    // Shaft
-                    drawRoundRect(
-                        color = Color(0xFFE0F2FE).copy(alpha = 0.88f),
-                        topLeft = Offset(cx - mw / 2f, topY + mw * 1.4f),
-                        size = Size(mw, minaretHeight - mw * 1.4f),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                    )
-                    // Balcony
-                    drawRoundRect(
-                        color = Color(0xFFBAE6FD),
-                        topLeft = Offset(cx - mw * 0.72f, topY + mw * 1.8f),
-                        size = Size(mw * 1.44f, mw * 0.35f),
-                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                    )
-                    // Minaret Cupola
-                    val capPath = Path().apply {
-                        moveTo(cx, topY)
-                        quadraticTo(cx - mw * 0.6f, topY + mw * 0.8f, cx - mw * 0.45f, topY + mw * 1.4f)
-                        lineTo(cx + mw * 0.45f, topY + mw * 1.4f)
-                        quadraticTo(cx + mw * 0.6f, topY + mw * 0.8f, cx, topY)
-                        close()
-                    }
-                    drawPath(capPath, color = Color(0xFFF0F9FF))
-                    // Finial spire
-                    drawLine(
-                        color = Color(0xFFFBBF24),
-                        start = Offset(cx, topY),
-                        end = Offset(cx, topY - 12.dp.toPx()),
-                        strokeWidth = 2.dp.toPx()
-                    )
-                }
-
-                drawMinaret(cx = w * 0.14f, minaretHeight = h * 0.27f)
-                drawMinaret(cx = w * 0.86f, minaretHeight = h * 0.27f)
-
-                // Main Mosque Dome
-                val domeBottomY = mosqueBaseY - h * 0.04f
-                val domePeakY = h * 0.44f
-                val domePath = Path().apply {
-                    moveTo(domeCenterX, domePeakY)
-                    cubicTo(
-                        domeCenterX - domeWidth * 0.56f, domePeakY + (domeBottomY - domePeakY) * 0.28f,
-                        domeCenterX - domeWidth * 0.56f, domeBottomY - 18.dp.toPx(),
-                        domeCenterX - domeWidth * 0.46f, domeBottomY
-                    )
-                    lineTo(domeCenterX + domeWidth * 0.46f, domeBottomY)
-                    cubicTo(
-                        domeCenterX + domeWidth * 0.56f, domeBottomY - 18.dp.toPx(),
-                        domeCenterX + domeWidth * 0.56f, domePeakY + (domeBottomY - domePeakY) * 0.28f,
-                        domeCenterX, domePeakY
-                    )
-                    close()
-                }
-                drawPath(
-                    path = domePath,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xFFF8FAFC),
-                            Color(0xFFE0F2FE),
-                            Color(0xFF93C5FD).copy(alpha = 0.85f)
-                        ),
-                        startX = domeCenterX - domeWidth * 0.5f,
-                        endX = domeCenterX + domeWidth * 0.5f
-                    )
-                )
-
-                // Dome Finial & Crescent
-                drawLine(
-                    color = Color(0xFFFDE68A),
-                    start = Offset(domeCenterX, domePeakY),
-                    end = Offset(domeCenterX, domePeakY - 22.dp.toPx()),
-                    strokeWidth = 2.5.dp.toPx()
-                )
-                drawCircle(
-                    color = Color(0xFFFDE68A),
-                    radius = 5.dp.toPx(),
-                    center = Offset(domeCenterX, domePeakY - 26.dp.toPx())
-                )
-
-                // Mosque Base Facade + Central Archway
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFF0F9FF).copy(alpha = 0.96f),
-                            Color(0xFFCBD5E1).copy(alpha = 0.96f),
-                            Color(0xFF0F2942)
-                        ),
-                        startY = domeBottomY,
-                        endY = h
-                    ),
-                    topLeft = Offset(0f, domeBottomY),
-                    size = Size(w, h - domeBottomY)
-                )
-
-                // Central Dark Mosque Arch
-                val archW = w * 0.34f
-                val archTop = domeBottomY + h * 0.04f
-                val archPath = Path().apply {
-                    moveTo(domeCenterX - archW / 2f, h)
-                    lineTo(domeCenterX - archW / 2f, archTop + archW * 0.45f)
-                    quadraticTo(domeCenterX, archTop - 16.dp.toPx(), domeCenterX + archW / 2f, archTop + archW * 0.45f)
-                    lineTo(domeCenterX + archW / 2f, h)
-                    close()
-                }
-                drawPath(
-                    path = archPath,
-                    color = Color(0xFF0B2239).copy(alpha = 0.88f)
+                    center = center
                 )
             }
 
-            // Foreground UI Layout
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -312,7 +218,7 @@ fun FullScreenAdhanOverlay(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top Bar: Volume / Settings on Start, Close 'X' on End
+                // Top Bar: Volume Controls, Countdown Pill, Close 'X'
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -322,7 +228,8 @@ fun FullScreenAdhanOverlay(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.16f)
+                                color = Color(0xFF064E3B).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
                             ) {
                                 IconButton(
                                     onClick = { showVolumeControls = !showVolumeControls },
@@ -333,13 +240,14 @@ fun FullScreenAdhanOverlay(
                                     Icon(
                                         imageVector = Icons.Default.Tune,
                                         contentDescription = if (isAr) "إعدادات الصوت" else "Audio Settings",
-                                        tint = Color.White
+                                        tint = Color(0xFFFDE68A)
                                     )
                                 }
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.16f)
+                                color = Color(0xFF064E3B).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
                             ) {
                                 IconButton(
                                     onClick = { onSetMuted(!preferences.isAdhanMuted) },
@@ -354,15 +262,32 @@ fun FullScreenAdhanOverlay(
                                             Icons.Default.VolumeUp
                                         },
                                         contentDescription = if (isAr) "كتم الصوت" else "Mute Audio",
-                                        tint = Color.White
+                                        tint = Color(0xFFFDE68A)
                                     )
                                 }
                             }
                         }
 
+                        if (totalAutoCloseSeconds > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFF064E3B).copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = if (isAr) "${remainingSeconds}ث" else "${remainingSeconds}s",
+                                    color = Color(0xFFFDE68A),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
                         Surface(
                             shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.16f)
+                            color = Color(0xFF064E3B).copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f))
                         ) {
                             IconButton(
                                 onClick = onDismiss,
@@ -372,7 +297,7 @@ fun FullScreenAdhanOverlay(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = if (isAr) "إغلاق شاشة الأذان" else "Close Adhan Screen",
+                                    contentDescription = if (isAr) "إغلاق وضع الصلاة" else "Close Prayer Mode",
                                     tint = Color.White
                                 )
                             }
@@ -382,8 +307,8 @@ fun FullScreenAdhanOverlay(
                     AnimatedVisibility(visible = showVolumeControls) {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF0A2540).copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                            color = Color(0xFF052E23).copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.4f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 10.dp)
@@ -403,8 +328,8 @@ fun FullScreenAdhanOverlay(
                                     onValueChange = onSetVolume,
                                     enabled = !preferences.isAdhanMuted,
                                     colors = SliderDefaults.colors(
-                                        thumbColor = Color(0xFF38BDF8),
-                                        activeTrackColor = Color(0xFF38BDF8)
+                                        thumbColor = Color(0xFFFBBF24),
+                                        activeTrackColor = Color(0xFF10B981)
                                     )
                                 )
                             }
@@ -412,47 +337,61 @@ fun FullScreenAdhanOverlay(
                     }
                 }
 
-                // Center Clock & Prayer Name inside Glowing Ring
+                // Center Prayer Mode Focal Area
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 80.dp),
+                        .padding(bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (adhanState.isTest) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xFF38BDF8).copy(alpha = 0.25f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF064E3B).copy(alpha = 0.78f),
+                        border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.7f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Icon(
+                                imageVector = Icons.Default.Mosque,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isAr) "تجربة شاشة الأذان" else "ADHAN PREVIEW",
+                                text = if (adhanState.isTest) {
+                                    if (isAr) "معاينة وضع الصلاة • NOORIX" else "NOORIX PRAYER MODE PREVIEW"
+                                } else {
+                                    if (isAr) "وضع الصلاة • NOORIX PRAYER MODE" else "NOORIX PRAYER MODE"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = liveClockText,
                         fontFamily = OutfitFontFamily,
-                        fontSize = 54.sp,
+                        fontSize = 48.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
                         text = if (isAr) adhanState.prayerNameAr else adhanState.prayerNameEn,
                         fontFamily = AmiriFontFamily,
-                        fontSize = 30.sp,
+                        fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = Color(0xFFFDE68A),
                         textAlign = TextAlign.Center
                     )
 
@@ -461,7 +400,7 @@ fun FullScreenAdhanOverlay(
                     Text(
                         text = "${adhanState.prayerTimeFormatted} • ${adhanState.locationLabel}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFE0F2FE),
+                        color = Color.White.copy(alpha = 0.92f),
                         textAlign = TextAlign.Center
                     )
 
@@ -470,15 +409,48 @@ fun FullScreenAdhanOverlay(
                     Text(
                         text = if (isAr) adhanState.voiceNameAr else adhanState.voiceNameEn,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFBAE6FD),
+                        color = Color(0xFFA7F3D0),
                         textAlign = TextAlign.Center
                     )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF052E23).copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "﴿ حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ وَقُومُوا لِلَّهِ قَانِتِينَ ﴾",
+                                fontFamily = AmiriFontFamily,
+                                fontSize = 18.sp,
+                                color = Color(0xFFFEF3C7),
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (isAr) {
+                                    "سورة البقرة: ٢٣٨ • أقبل على صلاتك بخشوع وطمأنينة"
+                                } else {
+                                    "Al-Baqarah 2:238 • Stand before Allah with calm devotion"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFD1FAE5),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
 
                     if (audioState.errorMessage != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF991B1B).copy(alpha = 0.85f)
+                            color = Color(0xFF991B1B).copy(alpha = 0.88f)
                         ) {
                             Text(
                                 text = audioState.errorMessage,
@@ -491,38 +463,63 @@ fun FullScreenAdhanOverlay(
                     }
                 }
 
-                // Bottom Action Buttons: Prominent Green Stop Adhan + Quran / Qibla Shortcuts
+                // Bottom Action Buttons: Stop Adhan, Close Prayer Mode, Qibla & Quran
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            if (isAudioPlaying) {
-                                onStopAdhan()
-                            } else {
-                                onDismiss()
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF059669),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("adhan_overlay_stop_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = if (isAudioPlaying) {
-                                if (isAr) "إيقاف الأذان • صلّ الآن" else "Stop Adhan • Pray Now"
-                            } else {
-                                if (isAr) "صلّ الآن • إغلاق" else "Pray Now • Close"
+                        Button(
+                            onClick = {
+                                if (isAudioPlaying) {
+                                    onStopAdhan()
+                                } else {
+                                    onDismiss()
+                                }
                             },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF059669),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("adhan_overlay_stop_button")
+                        ) {
+                            Text(
+                                text = if (isAudioPlaying) {
+                                    if (isAr) "إيقاف الأذان" else "Stop Adhan"
+                                } else {
+                                    if (isAr) "صلّ الآن" else "Pray Now"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFFFDE68A),
+                                containerColor = Color(0xFF052E23).copy(alpha = 0.72f)
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.6f)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("prayer_mode_dismiss_button")
+                        ) {
+                            Text(
+                                text = if (isAr) "إغلاق وضع الصلاة" else "Close Prayer Mode",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     Row(
@@ -535,8 +532,8 @@ fun FullScreenAdhanOverlay(
                                 onNavigateToQibla()
                             },
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF0A2540).copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                            color = Color(0xFF052E23).copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.4f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -551,7 +548,7 @@ fun FullScreenAdhanOverlay(
                                 Icon(
                                     imageVector = Icons.Default.Explore,
                                     contentDescription = if (isAr) "القبلة" else "Qibla",
-                                    tint = Color.White,
+                                    tint = Color(0xFFFDE68A),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -569,8 +566,8 @@ fun FullScreenAdhanOverlay(
                                 onNavigateToQuran()
                             },
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF0A2540).copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                            color = Color(0xFF052E23).copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.4f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -585,7 +582,7 @@ fun FullScreenAdhanOverlay(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
                                     contentDescription = if (isAr) "القرآن الكريم" else "Quran",
-                                    tint = Color.White,
+                                    tint = Color(0xFFFDE68A),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -604,5 +601,5 @@ fun FullScreenAdhanOverlay(
 }
 
 private fun formatCurrentTime(): String {
-    return SimpleDateFormat("h:mm", Locale.ENGLISH).format(Calendar.getInstance().time)
+    return SimpleDateFormat("HH:mm:ss", Locale.ENGLISH).format(Calendar.getInstance().time)
 }

@@ -26,16 +26,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -123,7 +127,17 @@ fun SettingsScreen(
     updateCheckState: UpdateCheckUiState = UpdateCheckUiState.Idle,
     onOpenWhatsNew: () -> Unit,
     onOpenApkDownload: () -> Unit,
-    onOpenNoorixCenter: () -> Unit = {}
+    onOpenNoorixCenter: () -> Unit = {},
+    isSignedIn: Boolean = false,
+    userDisplayName: String = "",
+    isAdminVerified: Boolean = false,
+    onOpenProfile: () -> Unit = {},
+    onOpenSmartNotifications: () -> Unit = {},
+    onOpenCommunity: () -> Unit = {},
+    onOpenAdminPanel: () -> Unit = {},
+    onOpenAdhanSoundManager: () -> Unit = {},
+    onOpenPrayerHealth: () -> Unit = {},
+    onOpenFajrAlarm: () -> Unit = {}
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
     var showLocationEditor by remember { mutableStateOf(false) }
@@ -495,6 +509,24 @@ fun SettingsScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenAdhanSoundManager,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_open_adhan_sound_manager")
+                ) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        if (isAr) {
+                            "مدير أصوات المؤذنين والمعاينة الفورية"
+                        } else {
+                            "Adhan Sound & Muezzin Manager"
+                        }
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = if (isAr) "القارئ الافتراضي للقرآن الكريم" else "Default Quran Reciter",
@@ -568,6 +600,24 @@ fun SettingsScreen(
                     onCheckedChange = onToggleEncouragingReminders,
                     switchTag = "settings_encouraging_reminders_switch"
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenPrayerHealth,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_open_prayer_health")
+                ) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        if (isAr) {
+                            "فحص صحة الأذان والتنبيهات (Prayer Health)"
+                        } else {
+                            "Noorix Prayer Health Diagnostics"
+                        }
+                    )
+                }
             }
         }
 
@@ -814,7 +864,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (isAr) "جديد v3.1" else "What's New")
+                        Text(if (isAr) "جديد v6.2" else "What's New v6.2")
                     }
                     OutlinedButton(
                         onClick = onOpenApkDownload,
@@ -858,6 +908,198 @@ fun SettingsScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+            }
+        }
+
+        // 10. Personal Profile & Cloud Sync (v4.0 - strictly after index 9)
+        item {
+            GlassCard(
+                onClick = onOpenProfile,
+                modifier = Modifier.testTag("settings_profile_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "الملف الشخصي والمزامنة السحابية" else "Personal Profile & Cloud Sync",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isSignedIn) {
+                                    if (isAr) "متصل: $userDisplayName • تصدير النسخ الاحتياطي" else "Signed in: $userDisplayName • Backup & Sync"
+                                } else {
+                                    if (isAr) "اختياري عبر Google Sign-In لحفظ التقدم عبر الأجهزة" else "Optional Google Sign-In for cloud sync & backup"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // 11. Smart Notifications Center & DND (v4.0)
+        item {
+            GlassCard(
+                onClick = onOpenSmartNotifications,
+                modifier = Modifier.testTag("settings_smart_notifications_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = Color(0xFF4F46E5),
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "مركز التنبيهات الذكية وساعات الهدوء" else "Smart Notifications & Quiet Hours (DND)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "تحكم دقيق بالإشعارات ومنع الإزعاج الليلي" else "Granular alert toggles & Do-Not-Disturb schedule",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // 12. Noorix Community (v4.0)
+        item {
+            GlassCard(
+                onClick = onOpenCommunity,
+                modifier = Modifier.testTag("settings_community_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.Forum,
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "مجتمع نوريكس التفاعلي" else "Noorix Community Space",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "تأملات، فوائد حديثية، أدعية، ونقاشات بإشراف آمن" else "Moderated reflections, Hadith benefits & Dua sharing",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // 13. Smart Fajr Alarm Pro (v6.2 - strictly after index 12)
+        item {
+            GlassCard(
+                onClick = onOpenFajrAlarm,
+                modifier = Modifier.testTag("settings_fajr_alarm_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = null,
+                            tint = Color(0xFF0F766E),
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = if (isAr) "منبه الفجر الذكي (v6.2)" else "Smart Fajr Alarm Pro (v6.2)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) "ضبط منبه الفجر والأصوات والغفوة وفحص النظام" else "Fajr wake-up offset, sound library, snooze & diagnostics",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // 14. Admin Control Panel V4 (visible strictly to server-verified admin)
+        if (isAdminVerified) {
+            item {
+                GlassCard(
+                    onClick = onOpenAdminPanel,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.testTag("settings_admin_panel_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Default.AdminPanelSettings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = if (isAr) "لوحة تحكم المسؤولين V4" else "Admin Control Panel V4",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isAr) "إدارة المستخدمين، الذكاء الاصطناعي، البلاغات، والإصدارات" else "Users, AI config, moderation, releases & audit logs",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

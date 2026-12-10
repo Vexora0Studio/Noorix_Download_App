@@ -142,9 +142,9 @@ fun QuranGamesScreen(
                             )
                             Text(
                                 text = if (isAr) {
-                                    "أوفلاين • المستوى ${progress.xpLevel} • ${progress.totalPoints} نقطة • حفظ تلقائي"
+                                    "١٠ ألعاب × ٥ مستويات • المستوى ${progress.xpLevel} • ${progress.totalPoints} نقطة"
                                 } else {
-                                    "Offline • XP Lv.${progress.xpLevel} • ${progress.totalPoints} pts • Auto-saved"
+                                    "10 Games × 5 Levels • XP Lv.${progress.xpLevel} • ${progress.totalPoints} pts"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary

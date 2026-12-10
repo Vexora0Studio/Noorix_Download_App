@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">نوريكس</string>
+    <string name="fajr_alarm_title">منبه الفجر الذكي</string>
+    <string name="fajr_wake_up_headline">حان وقت الاستيقاظ لصلاة الفجر</string>
+    <string name="fajr_stop_alarm">إيقاف المنبه</string>
+    <string name="fajr_snooze_alarm">غفوة</string>
+    <string name="fajr_test_alarm_now">اختبار المنبه الآن</string>
 </resources>

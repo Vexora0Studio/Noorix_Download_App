@@ -387,12 +387,12 @@ fun WhatsNewV2Screen(
                     }
                     Column {
                         Text(
-                            text = if (isAr) "الجديد في NOORIX v3.1" else "What's New in NOORIX v3.1",
+                            text = if (isAr) "الجديد في NOORIX v6.2" else "What's New in NOORIX v6.2",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isAr) "تحديث رئيسي • Powered by Vexora Studio" else "Major Update • Powered by Vexora Studio",
+                            text = if (isAr) "منبه الفجر الذكي • Vexora Studio" else "Smart Fajr Alarm Pro • Vexora Studio",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -429,6 +429,14 @@ fun WhatsNewV2Screen(
         }
 
         val entries = listOf(
+            WhatsNewFeatureRow(
+                icon = Icons.Rounded.AutoAwesome,
+                titleAr = "جديد v4.0: مركز الأحاديث الستة، المكتبة، والأكاديمية",
+                titleEn = "New in v4.0: Six Books Hadith, Library & Noorix Academy",
+                descAr = "الكتب الستة مع الشرح، ١٠ أقسام للمكتبة، دورات التجويد والفقه مع اختبارات، و١٠ ألعاب تعليمية.",
+                descEn = "Six Hadith books with Sharh, 10 library topics, Academy courses with quizzes, and 10 educational games.",
+                onClick = onOpenGames
+            ),
             WhatsNewFeatureRow(
                 icon = Icons.Default.TaskAlt,
                 titleAr = "جديد v3.1: مركز Noorix ومتابعة الختمة",

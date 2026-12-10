@@ -58,6 +58,8 @@ class PreferencesRepository(private val context: Context) {
         val TASBEEH_INDEX = intPreferencesKey("tasbeeh_index")
         val LAST_SYNC_EPOCH = androidx.datastore.preferences.core.longPreferencesKey("last_sync_epoch")
         val GITHUB_RELEASE_REPO = stringPreferencesKey("github_release_repo")
+        val DST_OFFSET_HOURS = intPreferencesKey("dst_offset_hours")
+        val NIGHT_COMFORT_READER = booleanPreferencesKey("night_comfort_reader")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -99,7 +101,9 @@ class PreferencesRepository(private val context: Context) {
             tasbeehTarget = prefs[Keys.TASBEEH_TARGET] ?: 33,
             selectedTasbeehIndex = prefs[Keys.TASBEEH_INDEX] ?: 0,
             lastSyncedEpochMillis = prefs[Keys.LAST_SYNC_EPOCH] ?: 0L,
-            githubReleaseRepo = prefs[Keys.GITHUB_RELEASE_REPO] ?: "vexora0studio/Noorix_Download_App"
+            githubReleaseRepo = prefs[Keys.GITHUB_RELEASE_REPO] ?: "vexora0studio/Noorix_Download_App",
+            dstOffsetHours = (prefs[Keys.DST_OFFSET_HOURS] ?: 0).coerceIn(-1, 1),
+            nightComfortReader = prefs[Keys.NIGHT_COMFORT_READER] ?: false
         )
     }
 
@@ -238,6 +242,14 @@ class PreferencesRepository(private val context: Context) {
         if (cleaned.contains("/")) {
             context.dataStore.edit { it[Keys.GITHUB_RELEASE_REPO] = cleaned }
         }
+    }
+
+    suspend fun setDstOffsetHours(offsetHours: Int) {
+        context.dataStore.edit { it[Keys.DST_OFFSET_HOURS] = offsetHours.coerceIn(-1, 1) }
+    }
+
+    suspend fun setNightComfortReader(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NIGHT_COMFORT_READER] = enabled }
     }
 
     private fun decodeBookmarks(raw: String?): List<QuranBookmark> {

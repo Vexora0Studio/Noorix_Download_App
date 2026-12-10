@@ -51,7 +51,8 @@ object OfflinePrayerCalculator {
         locationLabel: String,
         methodId: Int,
         asrSchoolId: Int,
-        calendar: Calendar = Calendar.getInstance()
+        calendar: Calendar = Calendar.getInstance(),
+        dstOffsetHours: Int = 0
     ): PrayerSchedule {
         val year = calendar.get(Calendar.YEAR)
         val month = calendar.get(Calendar.MONTH) + 1
@@ -85,6 +86,7 @@ object OfflinePrayerCalculator {
             )
         }
 
+        val clampedDst = dstOffsetHours.coerceIn(-1, 1)
         val hoursMap = listOf(
             PrayerName.FAJR to fajr,
             PrayerName.SUNRISE to sunrise,
@@ -95,7 +97,8 @@ object OfflinePrayerCalculator {
         )
 
         val entries = hoursMap.map { (prayer, fractionalHour) ->
-            val (h, m) = toHourMinute(fractionalHour)
+            val shiftedHour = fixHour(fractionalHour + clampedDst)
+            val (h, m) = toHourMinute(shiftedHour)
             val time24 = String.format(Locale.US, "%02d:%02d", h, m)
             val entryCal = (calendar.clone() as Calendar).apply {
                 set(Calendar.HOUR_OF_DAY, h)
@@ -125,6 +128,29 @@ object OfflinePrayerCalculator {
             entries = entries,
             isFromCache = false,
             isCalculatedOffline = true
+        )
+    }
+
+    fun calculateTomorrowSchedule(
+        latitude: Double,
+        longitude: Double,
+        locationLabel: String,
+        methodId: Int,
+        asrSchoolId: Int,
+        dstOffsetHours: Int = 0,
+        baseCalendar: Calendar = Calendar.getInstance()
+    ): PrayerSchedule {
+        val tomorrow = (baseCalendar.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return calculateSchedule(
+            latitude = latitude,
+            longitude = longitude,
+            locationLabel = locationLabel,
+            methodId = methodId,
+            asrSchoolId = asrSchoolId,
+            calendar = tomorrow,
+            dstOffsetHours = dstOffsetHours
         )
     }
 

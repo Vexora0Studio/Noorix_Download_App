@@ -532,6 +532,146 @@ object IslamicContentProvider {
             referenceEn = "Sahih Al-Bukhari 6312",
             referenceAr = "صحيح البخاري ٦٣١٢",
             targetCount = 1
+        ),
+
+        // Travel
+        DhikrItem(
+            id = "t_1",
+            category = AdhkarCategory.TRAVEL,
+            titleEn = "Supplication for Travel",
+            titleAr = "دعاء السفر والركوب",
+            arabicText = "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَٰذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ وَإِنَّا إِلَىٰ رَبِّنَا لَمُنقَلِبُونَ، اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَٰذَا الْبِرَّ وَالتَّقْوَىٰ، وَمِنَ الْعَمَلِ مَا تَرْضَىٰ",
+            transliteration = "Subḥānalladhī sakhkhara lanā hādhā wa mā kunnā lahu muqrinīn wa innā ilā Rabbinā lamunqalibūn...",
+            meaningEn = "Glory be to Him who has subjected this to us, and we could never have done it by ourselves. O Allah, we ask You for righteousness and piety on this journey.",
+            referenceEn = "Sahih Muslim 1342 / Quran 43:13-14",
+            referenceAr = "صحيح مسلم ١٣٤٢ • سورة الزخرف ١٣-١٤",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "t_2",
+            category = AdhkarCategory.TRAVEL,
+            titleEn = "Returning from Travel",
+            titleAr = "ذكر الرجوع من السفر",
+            arabicText = "آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ",
+            transliteration = "Āyibūna, tā'ibūna, 'ābidūna, li-Rabbinā ḥāmidūn.",
+            meaningEn = "We return, repent, worship, and praise our Lord.",
+            referenceEn = "Sahih Al-Bukhari 1797",
+            referenceAr = "صحيح البخاري ١٧٩٧",
+            targetCount = 1
+        ),
+
+        // Food & Home
+        DhikrItem(
+            id = "f_1",
+            category = AdhkarCategory.FOOD,
+            titleEn = "Before Eating",
+            titleAr = "الذكر قبل الطعام",
+            arabicText = "بِسْمِ اللَّهِ (وإن نسي في أوله: بِسْمِ اللَّهِ أَوَّلَهُ وَآخِرَهُ)",
+            transliteration = "Bismillāh (if forgotten initially: Bismillāhi awwalahu wa ākhirah).",
+            meaningEn = "In the name of Allah (if forgotten at start: In the name of Allah at its beginning and its end).",
+            referenceEn = "Abu Dawud 3767 / Tirmidhi 1858",
+            referenceAr = "أبو داود ٣٧٦٧ • الترمذي ١٨٥٨",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "f_2",
+            category = AdhkarCategory.FOOD,
+            titleEn = "After Finishing Food",
+            titleAr = "الذكر بعد الفراغ من الطعام",
+            arabicText = "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+            transliteration = "Al-ḥamdulillāhilladhī aṭ'amanī hādhā wa razaqanīhi min ghayri ḥawlin minnī wa lā quwwah.",
+            meaningEn = "All praise is due to Allah who has fed me this and provided it for me without any might or power on my part.",
+            referenceEn = "Tirmidhi 3458 (Hasan)",
+            referenceAr = "سنن الترمذي ٣٤٥٨",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "f_3",
+            category = AdhkarCategory.FOOD,
+            titleEn = "Leaving the Home",
+            titleAr = "دعاء الخروج من المنزل",
+            arabicText = "بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+            transliteration = "Bismillāh, tawakkaltu 'alallāh, wa lā ḥawla wa lā quwwata illā billāh.",
+            meaningEn = "In the name of Allah, I place my trust in Allah, and there is no power nor strength except through Allah.",
+            referenceEn = "Abu Dawud 5095 / Tirmidhi 3426",
+            referenceAr = "أبو داود ٥٠٩٥ • الترمذي ٣٤٢٦",
+            targetCount = 1
+        ),
+
+        // Prayer & Mosque
+        DhikrItem(
+            id = "pm_1",
+            category = AdhkarCategory.PRAYER_MISC,
+            titleEn = "Entering the Mosque",
+            titleAr = "دعاء دخول المسجد",
+            arabicText = "اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ",
+            transliteration = "Allāhumma-ftaḥ lī abwāba raḥmatik.",
+            meaningEn = "O Allah, open for me the gates of Your mercy.",
+            referenceEn = "Sahih Muslim 713",
+            referenceAr = "صحيح مسلم ٧١٣",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "pm_2",
+            category = AdhkarCategory.PRAYER_MISC,
+            titleEn = "Leaving the Mosque",
+            titleAr = "دعاء الخروج من المسجد",
+            arabicText = "اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ",
+            transliteration = "Allāhumma innī as'aluka min faḍlik.",
+            meaningEn = "O Allah, I ask You from Your bounty.",
+            referenceEn = "Sahih Muslim 713",
+            referenceAr = "صحيح مسلم ٧١٣",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "pm_3",
+            category = AdhkarCategory.PRAYER_MISC,
+            titleEn = "During Rukū' and Sujūd",
+            titleAr = "دعاء الاستغفار بين السجدتين",
+            arabicText = "رَبِّ اغْفِرْ لِي، رَبِّ اغْفِرْ لِي",
+            transliteration = "Rabbighfir lī, Rabbighfir lī.",
+            meaningEn = "My Lord, forgive me; my Lord, forgive me.",
+            referenceEn = "Abu Dawud 874 / Ibn Majah 897",
+            referenceAr = "أبو داود ٨٧٤ • ابن ماجه ٨٩٧",
+            targetCount = 2
+        ),
+
+        // General Comprehensive Duas
+        DhikrItem(
+            id = "g_1",
+            category = AdhkarCategory.GENERAL,
+            titleEn = "Good in This World & Hereafter",
+            titleAr = "الدعاء الجامع (ربنا آتنا في الدنيا حسنة)",
+            arabicText = "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+            transliteration = "Rabbanā ātinā fid-dunyā ḥasanatan wa fil-ākhirati ḥasanatan wa qinā 'adhāban-nār.",
+            meaningEn = "Our Lord, give us in this world good and in the Hereafter good and protect us from the punishment of the Fire.",
+            referenceEn = "Quran 2:201 / Sahih Al-Bukhari 4522",
+            referenceAr = "سورة البقرة ٢٠١ • صحيح البخاري ٤٥٢٢",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "g_2",
+            category = AdhkarCategory.GENERAL,
+            titleEn = "Guidance, Piety & Self-Sufficiency",
+            titleAr = "سؤال الهدى والتقى والعفاف والغنى",
+            arabicText = "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى",
+            transliteration = "Allāhumma innī as'alukal-hudā wat-tuqā wal-'afāfa wal-ghinā.",
+            meaningEn = "O Allah, I ask You for guidance, piety, chastity, and contentment.",
+            referenceEn = "Sahih Muslim 2721",
+            referenceAr = "صحيح مسلم ٢٧٢١",
+            targetCount = 1
+        ),
+        DhikrItem(
+            id = "g_3",
+            category = AdhkarCategory.GENERAL,
+            titleEn = "Sayyid al-Istighfar (Master Seeking Forgiveness)",
+            titleAr = "سيد الاستغفار",
+            arabicText = "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+            transliteration = "Allāhumma Anta Rabbī lā ilāha illā Anta, khalaqtanī wa anā 'abduka...",
+            meaningEn = "O Allah, You are my Lord; there is none worthy of worship besides You. You created me and I am Your servant...",
+            referenceEn = "Sahih Al-Bukhari 6306",
+            referenceAr = "صحيح البخاري ٦٣٠٦",
+            targetCount = 1
         )
     )
 

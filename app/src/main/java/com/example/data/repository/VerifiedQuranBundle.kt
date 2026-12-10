@@ -493,6 +493,279 @@ object VerifiedQuranBundle {
         )
     )
 
+    val prophetsQuizBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "pq1",
+            questionAr = "من هو أول الأنبياء وأبو البشر؟",
+            questionEn = "Who was the first Prophet and the father of humanity?",
+            optionsAr = listOf("نوح عليه السلام", "آدم عليه السلام", "إبراهيم عليه السلام", "إدريس عليه السلام"),
+            optionsEn = listOf("Nuh (AS)", "Adam (AS)", "Ibrahim (AS)", "Idris (AS)"),
+            correctIndex = 1,
+            explanationAr = "آدم عليه السلام هو أول الأنبياء وأبو البشر جميعاً.",
+            explanationEn = "Prophet Adam (AS) was the first human and prophet.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "pq2",
+            questionAr = "من هو النبي الذي بنى السفينة بأمر الله ونجا مع المؤمنين؟",
+            questionEn = "Which Prophet built the Ark by Allah's command?",
+            optionsAr = listOf("هود عليه السلام", "نوح عليه السلام", "صالح عليه السلام", "لوط عليه السلام"),
+            optionsEn = listOf("Hud (AS)", "Nuh (AS)", "Salih (AS)", "Lut (AS)"),
+            correctIndex = 1,
+            explanationAr = "أمر الله نبيّه نوحاً عليه السلام بصنع الفلك فنجا والمؤمنون.",
+            explanationEn = "Prophet Nuh (AS) constructed the Ark under Allah's revelation.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "pq3",
+            questionAr = "من النبي الملقب بخليل الله الذي بنى الكعبة مع ابنه إسماعيل؟",
+            questionEn = "Which Prophet is honored as Khalilullah and raised the foundations of the Kaaba with Isma'il?",
+            optionsAr = listOf("موسى عليه السلام", "داود عليه السلام", "إبراهيم عليه السلام", "يوسف عليه السلام"),
+            optionsEn = listOf("Musa (AS)", "Dawud (AS)", "Ibrahim (AS)", "Yusuf (AS)"),
+            correctIndex = 2,
+            explanationAr = "رفع إبراهيم وإسماعيل عليهما السلام القواعد من البيت الحرام (البقرة: ١٢٧).",
+            explanationEn = "Ibrahim (AS) and Isma'il (AS) raised the foundations of the Sacred House (Quran 2:127).",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "pq4",
+            questionAr = "من النبي الذي كلمه الله تكليماً وأُنزل عليه التوراة؟",
+            questionEn = "Which Prophet spoke directly with Allah (Kalimullah) and received the Torah?",
+            optionsAr = listOf("عيسى عليه السلام", "موسى عليه السلام", "زكريا عليه السلام", "يحيى عليه السلام"),
+            optionsEn = listOf("Isa (AS)", "Musa (AS)", "Zakariyya (AS)", "Yahya (AS)"),
+            correctIndex = 1,
+            explanationAr = "قال تعالى: ﴿وَكَلَّمَ اللَّهُ مُوسَىٰ تَكْلِيمًا﴾.",
+            explanationEn = "Quran 4:164 states Allah spoke directly to Musa (AS).",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "pq5",
+            questionAr = "من هم أولو العزم من الرسل الخمسة؟",
+            questionEn = "Who are the five Ulu al-'Azm (Messengers of Firm Resolve)?",
+            optionsAr = listOf(
+                "نوح، إبراهيم، موسى، عيسى، محمد عليهم السلام",
+                "آدم، هود، صالح، يوسف، سليمان",
+                "داود، سليمان، يونس، أيوب، زكريا",
+                "إسماعيل، إسحاق، يعقوب، يحيى، هارون"
+            ),
+            optionsEn = listOf(
+                "Nuh, Ibrahim, Musa, Isa, and Muhammad (PBUT)",
+                "Adam, Hud, Salih, Yusuf, Sulayman",
+                "Dawud, Sulayman, Yunus, Ayyub, Zakariyya",
+                "Isma'il, Ishaq, Ya'qub, Yahya, Harun"
+            ),
+            correctIndex = 0,
+            explanationAr = "أولو العزم من الرسل خمسة: نوح وإبراهيم وموسى وعيسى ومحمد صلى الله عليه وسلم.",
+            explanationEn = "The five Ulu al-'Azm are Nuh, Ibrahim, Musa, Isa, and Muhammad (peace be upon them).",
+            difficulty = 3
+        ),
+        VerifiedQuizQuestion(
+            id = "pq6",
+            questionAr = "ما السورة التي سُميت بسورة يوسف وذكرت قصته كاملة بأحسن القصص؟",
+            questionEn = "How many verses are in Surah Yusuf, which narrates his story in full?",
+            optionsAr = listOf("٩٠ آية", "١١١ آية", "٩٩ آية", "١٢٠ آية"),
+            optionsEn = listOf("90 Ayahs", "111 Ayahs", "99 Ayahs", "120 Ayahs"),
+            correctIndex = 1,
+            explanationAr = "سورة يوسف ترتيبها ١٢ وعدد آياتها ١١١ آية.",
+            explanationEn = "Surah Yusuf (Surah 12) has 111 verses.",
+            difficulty = 4
+        )
+    )
+
+    val seerahChallengeBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "sc1",
+            questionAr = "في أي مدينة وُلد النبي محمد صلى الله عليه وسلم؟",
+            questionEn = "In which city was Prophet Muhammad ﷺ born?",
+            optionsAr = listOf("المدينة المنورة", "مكة المكرمة", "الطائف", "القدس"),
+            optionsEn = listOf("Madinah", "Makkah", "Taif", "Jerusalem"),
+            correctIndex = 1,
+            explanationAr = "وُلد النبي محمد صلى الله عليه وسلم في مكة المكرمة في عام الفيل.",
+            explanationEn = "Prophet Muhammad ﷺ was born in Makkah in the Year of the Elephant.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sc2",
+            questionAr = "ما اسم الغار الذي كان يتعبد فيه النبي ﷺ ونزل فيه الوحي أول مرة؟",
+            questionEn = "Which cave did Prophet Muhammad ﷺ receive the first revelation in?",
+            optionsAr = listOf("غار ثور", "غار حراء", "غار أحد", "جبل عرفة"),
+            optionsEn = listOf("Cave of Thawr", "Cave of Hira", "Cave of Uhud", "Mount Arafah"),
+            correctIndex = 1,
+            explanationAr = "نزل جبريل عليه السلام بأولى آيات سورة العلق في غار حراء بجبل النور.",
+            explanationEn = "Angel Jibril brought the first verses of Surah Al-'Alaq in the Cave of Hira.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "sc3",
+            questionAr = "من هو الصديق الذي رافق النبي صلى الله عليه وسلم في هجرته إلى المدينة؟",
+            questionEn = "Which Companion accompanied the Prophet ﷺ during the Hijrah to Madinah?",
+            optionsAr = listOf("عمر بن الخطاب رضي الله عنه", "أبو بكر الصديق رضي الله عنه", "عثمان بن عفان رضي الله عنه", "علي بن أبي طالب رضي الله عنه"),
+            optionsEn = listOf("Umar ibn al-Khattab (RA)", "Abu Bakr as-Siddiq (RA)", "Uthman ibn Affan (RA)", "Ali ibn Abi Talib (RA)"),
+            correctIndex = 1,
+            explanationAr = "رافق أبو بكر الصديق رضي الله عنه رسول الله ﷺ في الهجرة وغار ثور.",
+            explanationEn = "Abu Bakr as-Siddiq (RA) accompanied the Prophet ﷺ in the Hijrah and the Cave of Thawr.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "sc4",
+            questionAr = "في أي سنة هجرية وقعت غزوة بدر الكبرى؟",
+            questionEn = "In which Hijri year did the Battle of Badr take place?",
+            optionsAr = listOf("١ هـ", "٢ هـ", "٥ هـ", "٨ هـ"),
+            optionsEn = listOf("1 AH", "2 AH", "5 AH", "8 AH"),
+            correctIndex = 1,
+            explanationAr = "وقعت غزوة بدر الكبرى في السابع عشر من رمضان سنة ٢ هـ.",
+            explanationEn = "Badr occurred in Ramadan of the 2nd year of Hijrah (2 AH).",
+            difficulty = 3
+        ),
+        VerifiedQuizQuestion(
+            id = "sc5",
+            questionAr = "في أي سنة هجرية كان فتح مكة المكرمة؟",
+            questionEn = "In which Hijri year did the Conquest of Makkah (Fath Makkah) happen?",
+            optionsAr = listOf("٦ هـ", "٨ هـ", "١٠ هـ", "٤ هـ"),
+            optionsEn = listOf("6 AH", "8 AH", "10 AH", "4 AH"),
+            correctIndex = 1,
+            explanationAr = "كان فتح مكة في شهر رمضان من السنة الثامنة للهجرة.",
+            explanationEn = "The Conquest of Makkah took place in Ramadan 8 AH.",
+            difficulty = 4
+        )
+    )
+
+    val hadithChallengeBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "hc1",
+            questionAr = "أكمل الحديث الصحيح: «إنما الأعمال بالنيات، وإنما لكل امرئ ما ...»",
+            questionEn = "Complete the authentic Hadith: 'Actions are only by intentions, and every person shall have only what they...'",
+            optionsAr = listOf("عمل", "نوى", "تمنى", "قال"),
+            optionsEn = listOf("worked", "intended", "wished", "said"),
+            correctIndex = 1,
+            explanationAr = "متفق عليه (البخاري رقم ١ ومسلم ١٩٠٧): «إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى».",
+            explanationEn = "Agreed upon (Bukhari #1, Muslim #1907): '...only what they intended.'",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "hc2",
+            questionAr = "في أي كتاب يبدأ الإمام النووي كتابه «الأربعين النووية»؟",
+            questionEn = "What is the first Hadith in Imam an-Nawawi's Forty Hadith collection?",
+            optionsAr = listOf("حديث جبريل", "إنما الأعمال بالنيات", "الدين النصيحة", "من حسن إسلام المرء"),
+            optionsEn = listOf("Hadith Jibril", "Actions are by intentions", "Religion is sincerity", "Leaving what does not concern"),
+            correctIndex = 1,
+            explanationAr = "استهل الإمام النووي رحمه الله الأربعين النووية بحديث «إنما الأعمال بالنيات».",
+            explanationEn = "Imam an-Nawawi began his 40 Hadith with 'Innama al-a'malu bin-niyyat'.",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "hc3",
+            questionAr = "ما معنى قول النبي ﷺ في الصحيحين: «خيركم من تعلم القرآن وعلمه»؟",
+            questionEn = "According to Sahih al-Bukhari (5027), who are the best among the community?",
+            optionsAr = listOf(
+                "من تعلم القرآن وعلّمه",
+                "من أكثر المال",
+                "من أطال السفر",
+                "من أكثر الخصام"
+            ),
+            optionsEn = listOf(
+                "Those who learn the Quran and teach it",
+                "Those who gather wealth",
+                "Those who travel most",
+                "Those who debate most"
+            ),
+            correctIndex = 0,
+            explanationAr = "رواه البخاري (٥٠٢٧): «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ».",
+            explanationEn = "Narrated in Sahih al-Bukhari (5027): 'The best of you are those who learn the Quran and teach it.'",
+            difficulty = 2
+        ),
+        VerifiedQuizQuestion(
+            id = "hc4",
+            questionAr = "كم عدد كتب الحديث الستة المشهورة (الكتب الستة / أمهات الحديث)؟",
+            questionEn = "How many major canonical Hadith collections make up Al-Kutub as-Sittah?",
+            optionsAr = listOf("٤ كتب", "٦ كتب", "٨ كتب", "١٠ كتب"),
+            optionsEn = listOf("4 books", "6 books", "8 books", "10 books"),
+            correctIndex = 1,
+            explanationAr = "الكتب الستة هي: صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، وسنن ابن ماجه.",
+            explanationEn = "The Six Books are Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, and Ibn Majah.",
+            difficulty = 3
+        ),
+        VerifiedQuizQuestion(
+            id = "hc5",
+            questionAr = "ما اسم الكلمة التي قال عنها النبي ﷺ في صحيح البخاري: «كلمتان خفيفتان على اللسان ثقيلتان في الميزان...»؟",
+            questionEn = "Which two phrases are 'light on the tongue, heavy on the Scale' in Sahih al-Bukhari?",
+            optionsAr = listOf(
+                "سبحان الله وبحمده، سبحان الله العظيم",
+                "لا حول ولا قوة إلا بالله",
+                "أستغفر الله وأتوب إليه",
+                "الله أكبر كبيرا"
+            ),
+            optionsEn = listOf(
+                "SubhanAllahi wa bihamdihi, SubhanAllahil-'Azim",
+                "La hawla wa la quwwata illa billah",
+                "Astaghfirullah wa atubu ilayh",
+                "Allahu Akbar kabira"
+            ),
+            correctIndex = 0,
+            explanationAr = "آخر حديث في صحيح البخاري (٧٥٦٣): «سبحان الله وبحمده، سبحان الله العظيم».",
+            explanationEn = "Concluding Hadith of Sahih al-Bukhari (7563): SubhanAllahi wa bihamdihi, SubhanAllahil-'Azim.",
+            difficulty = 3
+        )
+    )
+
+    val kidsChallengeBank: List<VerifiedQuizQuestion> = listOf(
+        VerifiedQuizQuestion(
+            id = "kc1",
+            questionAr = "ماذا نقول قبل أن نبدأ في الأكل أو الشرب؟",
+            questionEn = "What do we say before starting to eat or drink?",
+            optionsAr = listOf("الحمد لله", "بسم الله", "سبحان الله", "السلام عليكم"),
+            optionsEn = listOf("Alhamdulillah", "Bismillah", "SubhanAllah", "As-salamu alaykum"),
+            correctIndex = 1,
+            explanationAr = "علّمنا النبي ﷺ: «سمّ الله، وكل بيمينك» أي نقول بسم الله.",
+            explanationEn = "The Prophet ﷺ taught us to say Bismillah and eat with the right hand.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "kc2",
+            questionAr = "بأي يد نأكل ونشرب اتباعاً لسنة النبي ﷺ؟",
+            questionEn = "Which hand should we eat and drink with following the Sunnah?",
+            optionsAr = listOf("اليد اليسرى", "اليد اليمنى", "أي يد", "كلتا اليدين معاً"),
+            optionsEn = listOf("Left hand", "Right hand", "Either hand", "Both hands"),
+            correctIndex = 1,
+            explanationAr = "نأكل ونشرب باليد اليمنى اتباعاً للهدي النبوي.",
+            explanationEn = "Following the Prophetic Sunnah, we eat and drink with our right hand.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "kc3",
+            questionAr = "كم عدد الصلوات المفروضة في كل يوم وليلة؟",
+            questionEn = "How many obligatory daily prayers do Muslims pray every day?",
+            optionsAr = listOf("٣ صلوات", "٥ صلوات", "٧ صلوات", "٤ صلوات"),
+            optionsEn = listOf("3 prayers", "5 prayers", "7 prayers", "4 prayers"),
+            correctIndex = 1,
+            explanationAr = "الصلوات المفروضة خمس: الفجر والظهر والعصر والمغرب والعشاء.",
+            explanationEn = "Five daily prayers: Fajr, Dhuhr, Asr, Maghrib, and Isha.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "kc4",
+            questionAr = "ما هي التحية الإسلامية الجميلة عندما نلتقي بالمسلمين؟",
+            questionEn = "What is the beautiful Islamic greeting when meeting fellow Muslims?",
+            optionsAr = listOf("السلام عليكم ورحمة الله وبركاته", "صباح النور فقط", "مرحبا فقط", "وداعاً"),
+            optionsEn = listOf("As-salamu alaykum wa rahmatullahi wa barakatuh", "Good day only", "Hey", "Goodbye"),
+            correctIndex = 0,
+            explanationAr = "تحية الإسلام هي: السلام عليكم ورحمة الله وبركاته.",
+            explanationEn = "The Islamic greeting spreads peace: As-salamu alaykum.",
+            difficulty = 1
+        ),
+        VerifiedQuizQuestion(
+            id = "kc5",
+            questionAr = "ما هو أفضل شهر نصوم فيه من الفجر إلى المغرب؟",
+            questionEn = "What is the blessed month in which Muslims fast from dawn to sunset?",
+            optionsAr = listOf("شهر شوال", "شهر رمضان", "شهر صفر", "شهر رجب"),
+            optionsEn = listOf("Shawwal", "Ramadan", "Safar", "Rajab"),
+            correctIndex = 1,
+            explanationAr = "شهر رمضان المبارك هو الشهر التاسع في التقويم الهجري وشهر الصيام والقرآن.",
+            explanationEn = "Ramadan is the 9th Hijri month, the month of fasting and the Quran.",
+            difficulty = 1
+        )
+    )
+
     private fun ayah(inSurah: Int, global: Int, ar: String, en: String): AyahItem = AyahItem(
         numberInSurah = inSurah,
         globalNumber = global,

@@ -40,3 +40,16 @@ val DarkSurfaceVariant = Color(0xFF122C4F)
 val DarkOutline = Color(0xFF214670)
 val DarkTextPrimary = Color(0xFFF0F8FF)
 val DarkTextSecondary = Color(0xFF9AC0E0)
+
+// Eye-Comfort Night Reader Palette (v4.0 Quran Reader)
+val NightReaderSurface = Color(0xFF141820)
+val NightReaderCard = Color(0xFF1C222D)
+val NightReaderText = Color(0xFFF3EFE6)
+val NightReaderSecondary = Color(0xFFB7C0CE)
+val NightReaderBorder = Color(0xFF2D3646)
+
+// NOORIX V5.0 AI Quran Coach Semantic Word-State Tokens
+val CoachCorrectGreen = Color(0xFF10B981)
+val CoachCurrentBlue = Color(0xFF0284C7)
+val CoachMistakeRed = Color(0xFFDC2626)
+val CoachUncertainOrange = Color(0xFFD97706)

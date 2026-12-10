@@ -86,8 +86,10 @@ class NoorixRepository(private val context: Context) {
         locationLabel: String,
         methodId: Int,
         asrSchoolId: Int = 0,
+        dstOffsetHours: Int = 0,
         isOnline: Boolean = true
     ): Result<PrayerSchedule> = withContext(Dispatchers.IO) {
+        val safeDst = dstOffsetHours.coerceIn(-1, 1)
         if (isOnline) {
             try {
                 val timestampSeconds = System.currentTimeMillis() / 1000L
@@ -107,6 +109,7 @@ class NoorixRepository(private val context: Context) {
                     latitude = latitude,
                     longitude = longitude,
                     methodId = methodId,
+                    dstOffsetHours = safeDst,
                     isFromCache = false
                 )
                 savePrayerCache(data, locationLabel, latitude, longitude, methodId, asrSchoolId)
@@ -117,7 +120,7 @@ class NoorixRepository(private val context: Context) {
         }
 
         // Offline or network error: check exact matching cache for today first, else compute locally
-        val cached = loadMatchingPrayerCache(latitude, longitude, methodId, asrSchoolId)
+        val cached = loadMatchingPrayerCache(latitude, longitude, methodId, asrSchoolId, safeDst)
         if (cached != null) {
             Result.success(cached)
         } else {
@@ -128,7 +131,12 @@ class NoorixRepository(private val context: Context) {
                 methodId = methodId,
                 asrSchoolId = asrSchoolId
             )
-            Result.success(localCalculated)
+            val shifted = if (safeDst != 0) {
+                localCalculated.copy(entries = shiftTimeEntriesByHours(localCalculated.entries, safeDst))
+            } else {
+                localCalculated
+            }
+            Result.success(shifted)
         }
     }
 
@@ -136,8 +144,10 @@ class NoorixRepository(private val context: Context) {
         city: String,
         country: String,
         methodId: Int,
-        asrSchoolId: Int = 0
+        asrSchoolId: Int = 0,
+        dstOffsetHours: Int = 0
     ): Result<PrayerSchedule> = withContext(Dispatchers.IO) {
+        val safeDst = dstOffsetHours.coerceIn(-1, 1)
         try {
             val response = alAdhanApi.getTimingsByCity(
                 city = city.trim(),
@@ -157,6 +167,7 @@ class NoorixRepository(private val context: Context) {
                 latitude = resolvedLat,
                 longitude = resolvedLng,
                 methodId = methodId,
+                dstOffsetHours = safeDst,
                 isFromCache = false
             )
             if (resolvedLat != 0.0 || resolvedLng != 0.0) {
@@ -230,6 +241,7 @@ class NoorixRepository(private val context: Context) {
         val cacheFile = File(context.filesDir, "cached_surah_${surahNumber}.json")
         if (!isOnline) {
             val cached = loadSurahDetailCache(cacheFile, reciterId)
+                ?: VerifiedQuranBundle.getBundledSurah(surahNumber)
             return@withContext if (cached != null) {
                 Result.success(cached)
             } else {
@@ -247,6 +259,7 @@ class NoorixRepository(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "fetchSurahDetail failed", e)
             val cached = loadSurahDetailCache(cacheFile, reciterId)
+                ?: VerifiedQuranBundle.getBundledSurah(surahNumber)
             if (cached != null) {
                 Result.success(cached)
             } else {
@@ -435,6 +448,7 @@ class NoorixRepository(private val context: Context) {
         latitude: Double,
         longitude: Double,
         methodId: Int,
+        dstOffsetHours: Int = 0,
         isFromCache: Boolean
     ): PrayerSchedule {
         val t = data.timings
@@ -446,13 +460,18 @@ class NoorixRepository(private val context: Context) {
             PrayerName.MAGHRIB to cleanTime(t.maghrib),
             PrayerName.ISHA to cleanTime(t.isha)
         )
-        val entries = pairs.map { (prayer, time24) ->
+        val baseEntries = pairs.map { (prayer, time24) ->
             PrayerTimeEntry(
                 prayer = prayer,
                 time24 = time24,
                 timeFormatted = formatTime12h(time24),
                 epochMillisToday = parseTodayEpoch(time24)
             )
+        }
+        val entries = if (dstOffsetHours != 0) {
+            shiftTimeEntriesByHours(baseEntries, dstOffsetHours)
+        } else {
+            baseEntries
         }
         val h = data.date.hijri
         val hijriEn = "${h.weekday.en}, ${h.day} ${h.month.en} ${h.year} AH"
@@ -534,7 +553,8 @@ class NoorixRepository(private val context: Context) {
         latitude: Double,
         longitude: Double,
         methodId: Int,
-        asrSchoolId: Int
+        asrSchoolId: Int,
+        dstOffsetHours: Int = 0
     ): PrayerSchedule? {
         if (!prayerCacheFile.exists()) return null
         return try {
@@ -560,6 +580,7 @@ class NoorixRepository(private val context: Context) {
                 latitude = latitude,
                 longitude = longitude,
                 methodId = methodId,
+                dstOffsetHours = dstOffsetHours,
                 isFromCache = true
             )
         } catch (_: Exception) {
@@ -658,6 +679,55 @@ class NoorixRepository(private val context: Context) {
                     )
                 }
                 .toList()
+        }
+
+        fun shiftTimeEntriesByHours(
+            entries: List<PrayerTimeEntry>,
+            offsetHours: Int
+        ): List<PrayerTimeEntry> {
+            val safe = offsetHours.coerceIn(-2, 2)
+            if (safe == 0) return entries
+            return entries.map { entry ->
+                val parts = entry.time24.split(":")
+                if (parts.size != 2) return@map entry
+                val origHour = parts[0].toIntOrNull() ?: return@map entry
+                val minute = parts[1].toIntOrNull() ?: return@map entry
+                val shiftedHour = ((origHour + safe) % 24 + 24) % 24
+                val shifted24 = String.format(Locale.US, "%02d:%02d", shiftedHour, minute)
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, shiftedHour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                entry.copy(
+                    time24 = shifted24,
+                    timeFormatted = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(cal.time),
+                    epochMillisToday = cal.timeInMillis
+                )
+            }
+        }
+
+        private val juzStartSurahs = intArrayOf(
+            1, 2, 2, 3, 4, 4, 5, 6, 7, 8,
+            9, 11, 12, 15, 17, 18, 21, 23, 25, 27,
+            29, 33, 36, 39, 41, 46, 51, 58, 67, 78
+        )
+
+        /**
+         * Returns the canonical starting Juz (1..30) for a given Surah number (1..114).
+         */
+        fun computeJuzForSurah(surahNumber: Int): Int {
+            val s = surahNumber.coerceIn(1, 114)
+            var juz = 1
+            for (i in juzStartSurahs.indices) {
+                if (s >= juzStartSurahs[i]) {
+                    juz = i + 1
+                } else {
+                    break
+                }
+            }
+            return juz
         }
     }
 }

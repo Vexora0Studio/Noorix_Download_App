@@ -1,6 +1,9 @@
 package com.example.data.repository
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -45,12 +48,45 @@ data class QuranReadingTrackerState(
     }
 }
 
-enum class InAppNotificationType(val titleAr: String, val titleEn: String) {
-    REMINDER("تذكير عبادة", "Worship Reminder"),
-    CHALLENGE("تحدي اليوم", "Daily Challenge"),
-    ACHIEVEMENT("إنجاز جديد", "Achievement"),
-    SECURITY("تنبيه أمني", "Security Alert"),
-    UPDATE("تحديث التطبيق", "App Update")
+enum class NotificationFilterCategory(
+    val key: String,
+    val titleAr: String,
+    val titleEn: String
+) {
+    ALL("ALL", "الكل", "All"),
+    PRAYER("PRAYER", "الصلاة", "Prayer"),
+    ADHKAR("ADHKAR", "الأذكار", "Adhkar"),
+    QURAN("QURAN", "القرآن", "Quran"),
+    UPDATES("UPDATES", "التحديثات", "Updates"),
+    NOORIX_AI("NOORIX_AI", "Noorix AI", "Noorix AI"),
+    SYSTEM("SYSTEM", "النظام", "System")
+}
+
+enum class InAppNotificationType(
+    val titleAr: String,
+    val titleEn: String,
+    val category: NotificationFilterCategory
+) {
+    PRAYER("الصلاة والأذان", "Prayer & Adhan", NotificationFilterCategory.PRAYER),
+    ADHKAR("الأذكار", "Adhkar", NotificationFilterCategory.ADHKAR),
+    QURAN("القرآن الكريم", "Quran", NotificationFilterCategory.QURAN),
+    UPDATE("تحديث التطبيق", "App Update", NotificationFilterCategory.UPDATES),
+    NOORIX_AI("مساعد نوريكس", "Noorix AI", NotificationFilterCategory.NOORIX_AI),
+    SYSTEM("النظام والتنبيهات", "System", NotificationFilterCategory.SYSTEM),
+    // Legacy entries preserved for V2/V3 compatibility
+    REMINDER("تذكير عبادة", "Worship Reminder", NotificationFilterCategory.ADHKAR),
+    CHALLENGE("تحدي اليوم", "Daily Challenge", NotificationFilterCategory.SYSTEM),
+    ACHIEVEMENT("إنجاز جديد", "Achievement", NotificationFilterCategory.SYSTEM),
+    SECURITY("تنبيه أمني", "Security Alert", NotificationFilterCategory.SYSTEM)
+}
+
+object NotificationSyncBus {
+    private val _revision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = _revision.asStateFlow()
+
+    fun notifyChanged() {
+        _revision.value = _revision.value + 1L
+    }
 }
 
 data class InAppNotificationItem(
@@ -237,52 +273,81 @@ class V3PersistenceStore(context: Context) {
     // ---------------- In-App Notifications ----------------
 
     fun loadNotifications(): List<InAppNotificationItem> {
-        return try {
-            if (!notificationsFile.exists()) return emptyList()
-            val arr = JSONArray(notificationsFile.readText())
-            (0 until arr.length()).mapNotNull { idx ->
-                val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
-                val type = InAppNotificationType.entries.firstOrNull {
-                    it.name == obj.optString("type")
-                } ?: InAppNotificationType.REMINDER
-                InAppNotificationItem(
-                    id = obj.optString("id", idx.toString()),
-                    type = type,
-                    titleAr = obj.optString("titleAr", ""),
-                    titleEn = obj.optString("titleEn", ""),
-                    bodyAr = obj.optString("bodyAr", ""),
-                    bodyEn = obj.optString("bodyEn", ""),
-                    timestampMillis = obj.optLong("timestampMillis", 0L),
-                    isRead = obj.optBoolean("isRead", false),
-                    actionRoute = obj.optString("actionRoute", "")
-                )
-            }.sortedByDescending { it.timestampMillis }
-        } catch (_: Exception) {
-            emptyList()
+        synchronized(notificationsFileLock) {
+            return try {
+                if (!notificationsFile.exists()) return emptyList()
+                val arr = JSONArray(notificationsFile.readText())
+                (0 until arr.length()).mapNotNull { idx ->
+                    val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
+                    val type = InAppNotificationType.entries.firstOrNull {
+                        it.name == obj.optString("type")
+                    } ?: InAppNotificationType.SYSTEM
+                    InAppNotificationItem(
+                        id = obj.optString("id", idx.toString()),
+                        type = type,
+                        titleAr = obj.optString("titleAr", ""),
+                        titleEn = obj.optString("titleEn", ""),
+                        bodyAr = obj.optString("bodyAr", ""),
+                        bodyEn = obj.optString("bodyEn", ""),
+                        timestampMillis = obj.optLong("timestampMillis", 0L),
+                        isRead = obj.optBoolean("isRead", false),
+                        actionRoute = obj.optString("actionRoute", "")
+                    )
+                }.sortedByDescending { it.timestampMillis }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    fun appendNotificationAtomic(item: InAppNotificationItem): List<InAppNotificationItem> {
+        synchronized(notificationsFileLock) {
+            val current = loadNotifications().filterNot { it.id == item.id }
+            val next = (listOf(item) + current)
+                .sortedByDescending { it.timestampMillis }
+                .take(80)
+            saveNotifications(next)
+            NotificationSyncBus.notifyChanged()
+            return next
+        }
+    }
+
+    fun deleteNotificationAtomic(id: String): List<InAppNotificationItem> {
+        synchronized(notificationsFileLock) {
+            val next = loadNotifications().filterNot { it.id == id }
+            saveNotifications(next)
+            NotificationSyncBus.notifyChanged()
+            return next
         }
     }
 
     fun saveNotifications(items: List<InAppNotificationItem>) {
-        try {
-            val arr = JSONArray()
-            items.sortedByDescending { it.timestampMillis }.take(40).forEach { item ->
-                arr.put(
-                    JSONObject().apply {
-                        put("id", item.id)
-                        put("type", item.type.name)
-                        put("titleAr", item.titleAr)
-                        put("titleEn", item.titleEn)
-                        put("bodyAr", item.bodyAr)
-                        put("bodyEn", item.bodyEn)
-                        put("timestampMillis", item.timestampMillis)
-                        put("isRead", item.isRead)
-                        put("actionRoute", item.actionRoute)
-                    }
-                )
+        synchronized(notificationsFileLock) {
+            try {
+                val arr = JSONArray()
+                items.sortedByDescending { it.timestampMillis }.take(80).forEach { item ->
+                    arr.put(
+                        JSONObject().apply {
+                            put("id", item.id)
+                            put("type", item.type.name)
+                            put("titleAr", item.titleAr)
+                            put("titleEn", item.titleEn)
+                            put("bodyAr", item.bodyAr)
+                            put("bodyEn", item.bodyEn)
+                            put("timestampMillis", item.timestampMillis)
+                            put("isRead", item.isRead)
+                            put("actionRoute", item.actionRoute)
+                        }
+                    )
+                }
+                notificationsFile.writeText(arr.toString())
+            } catch (_: Exception) {
             }
-            notificationsFile.writeText(arr.toString())
-        } catch (_: Exception) {
         }
+    }
+
+    companion object {
+        private val notificationsFileLock = Any()
     }
 
     fun getLastDailyNudgeDateKey(): String {

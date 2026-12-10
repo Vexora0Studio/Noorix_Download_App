@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
@@ -95,6 +96,11 @@ fun PrayerScreen(
     onTestAdhan: () -> Unit,
     onOpenDownloadCenter: () -> Unit,
     onRetry: () -> Unit,
+    todayCheckedPrayers: Set<String> = emptySet(),
+    onTogglePrayerCheckIn: (PrayerName) -> Unit = {},
+    onSelectDstOffset: (Int) -> Unit = {},
+    onOpenAdhanSoundManager: () -> Unit = {},
+    onOpenPrayerHealth: () -> Unit = {},
     initialFocusAdhan: Boolean = false,
     onBack: (() -> Unit)? = null
 ) {
@@ -325,6 +331,33 @@ fun PrayerScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = if (isAr) "تعديل التوقيت الصيفي (DST)" else "Daylight Saving Time (DST Offset)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            -1 to "-1h",
+                            0 to (if (isAr) "تلقائي (0)" else "Auto (0)"),
+                            1 to "+1h"
+                        ).forEach { (offset, label) ->
+                            FilterChip(
+                                selected = preferences.dstOffsetHours == offset,
+                                onClick = { onSelectDstOffset(offset) },
+                                label = { Text(label) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("dst_offset_$offset")
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -343,11 +376,23 @@ fun PrayerScreen(
                         fontWeight = FontWeight.Bold
                     )
                     if (nextPrayer != null) {
-                        Text(
-                            text = "${if (isAr) "المتبقي:" else "Next in"} ${nextPrayer.remainingFormatted}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "${if (isAr) "المتبقي:" else "Next in"} ${nextPrayer.remainingFormatted}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (isAr) {
+                                    "متابعة اليوم: ${todayCheckedPrayers.size}/5"
+                                } else {
+                                    "Checked today: ${todayCheckedPrayers.size}/5"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF059669),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -407,6 +452,7 @@ fun PrayerScreen(
                                 val isUpcoming = nextPrayer?.nextPrayer == entry.prayer
                                 val isFivePrayer = entry.prayer in PrayerName.fiveDailyPrayers
                                 val adhanEnabled = preferences.prayerAdhanEnabled[entry.prayer] == true
+                                val isPrayed = isFivePrayer && entry.prayer.key in todayCheckedPrayers
 
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
@@ -425,6 +471,30 @@ fun PrayerScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
+                                        if (isFivePrayer) {
+                                            IconButton(
+                                                onClick = { onTogglePrayerCheckIn(entry.prayer) },
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .testTag("prayer_checkin_${entry.prayer.key}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isPrayed) {
+                                                        Icons.Default.CheckCircle
+                                                    } else {
+                                                        Icons.Default.RadioButtonUnchecked
+                                                    },
+                                                    contentDescription = if (isAr) "تسجيل أداء ${entry.prayer.titleAr}" else "Mark ${entry.prayer.titleEn} prayed",
+                                                    tint = when {
+                                                        isUpcoming -> Color.White
+                                                        isPrayed -> Color(0xFF059669)
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                        }
+
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = if (isAr) entry.prayer.titleAr else entry.prayer.titleEn,
@@ -438,6 +508,12 @@ fun PrayerScreen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = Color.White.copy(alpha = 0.9f)
                                                 )
+                                            } else if (isPrayed) {
+                                                Text(
+                                                    text = if (isAr) "تمت الصلاة ✓" else "Completed ✓",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFF059669)
+                                                )
                                             }
                                         }
 
@@ -449,7 +525,7 @@ fun PrayerScreen(
                                         )
 
                                         if (isFivePrayer) {
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
                                             IconButton(
                                                 onClick = { onTogglePrayerAdhan(entry.prayer, !adhanEnabled) }
                                             ) {
@@ -750,6 +826,40 @@ fun PrayerScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(if (isAr) "تجربة الأذان" else "Test Adhan", maxLines = 1)
                             }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onOpenAdhanSoundManager,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("prayer_open_adhan_sound_manager")
+                        ) {
+                            Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (isAr) {
+                                    "مدير أصوات المؤذنين والمعاينة"
+                                } else {
+                                    "Adhan Sound & Muezzin Manager"
+                                }
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onOpenPrayerHealth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("prayer_open_prayer_health")
+                        ) {
+                            Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (isAr) {
+                                    "فحص صحة الأذان والإشعارات"
+                                } else {
+                                    "Noorix Prayer Health Diagnostics"
+                                }
+                            )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(

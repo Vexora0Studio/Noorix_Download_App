@@ -35,8 +35,10 @@ import com.example.ui.viewmodel.NoorixViewModel
 private data class NotificationAdhanLaunch(
     val seq: Int = 0,
     val shouldOpen: Boolean = false,
+    val openPrayerMode: Boolean = false,
     val prayerKey: String = "",
-    val prayerTime: String = ""
+    val prayerTime: String = "",
+    val actionRoute: String = ""
 )
 
 class MainActivity : ComponentActivity() {
@@ -70,16 +72,31 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeAdhanIntent(intent: Intent?) {
         val playAdhan = intent?.getBooleanExtra(PrayerNotificationReceiver.EXTRA_PLAY_ADHAN, false) == true
+        val openPrayerMode = intent?.getBooleanExtra(PrayerNotificationReceiver.EXTRA_OPEN_PRAYER_MODE, false) == true
         val prayerKey = intent?.getStringExtra(PrayerNotificationReceiver.EXTRA_PRAYER_KEY).orEmpty()
         val prayerTime = intent?.getStringExtra(PrayerNotificationReceiver.EXTRA_PRAYER_TIME).orEmpty()
-        if (playAdhan || prayerKey.isNotBlank()) {
+        val actionRoute = intent?.getStringExtra(PrayerNotificationReceiver.EXTRA_ACTION_ROUTE).orEmpty()
+        if (playAdhan || openPrayerMode || prayerKey.isNotBlank() || actionRoute.isNotBlank()) {
+            setPrayerModeLockScreenFlags(enabled = openPrayerMode && prayerKey.isNotBlank())
             launchSeq += 1
             notificationLaunchState.value = NotificationAdhanLaunch(
                 seq = launchSeq,
                 shouldOpen = true,
+                openPrayerMode = openPrayerMode,
                 prayerKey = prayerKey,
-                prayerTime = prayerTime
+                prayerTime = prayerTime,
+                actionRoute = actionRoute
             )
+        }
+    }
+
+    internal fun setPrayerModeLockScreenFlags(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            try {
+                setShowWhenLocked(enabled)
+                setTurnScreenOn(enabled)
+            } catch (_: Exception) {
+            }
         }
     }
 }
@@ -125,8 +142,16 @@ private fun NoorixRoot(
             lastHandledLaunchSeq = notificationLaunch.seq
             viewModel.handleNotificationLaunch(
                 prayerKey = notificationLaunch.prayerKey,
-                prayerTime = notificationLaunch.prayerTime
+                prayerTime = notificationLaunch.prayerTime,
+                openPrayerMode = notificationLaunch.openPrayerMode
             )
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.fullScreenAdhanState.collect { overlayState ->
+            if (!overlayState.isVisible) {
+                (context as? MainActivity)?.setPrayerModeLockScreenFlags(false)
+            }
         }
     }
 
@@ -203,6 +228,8 @@ private fun NoorixRoot(
         onRequestLocation = requestLocation,
         onRequestNotificationToggle = requestNotificationToggle,
         notificationPermissionLauncher = notificationPermissionLauncher,
-        showAnimatedSplash = true
+        showAnimatedSplash = true,
+        pendingLaunchRoute = notificationLaunch.actionRoute.takeIf { it.isNotBlank() },
+        pendingLaunchSeq = notificationLaunch.seq
     )
 }

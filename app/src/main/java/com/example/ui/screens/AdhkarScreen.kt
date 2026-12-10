@@ -158,6 +158,31 @@ fun AdhkarScreen(
                     )
                 }
 
+                if (!showTasbeehMode) {
+                    val completedCount = IslamicContentProvider.adhkarList.count { dhikr ->
+                        (adhkarProgressMap[dhikr.id] ?: 0) >= dhikr.targetCount
+                    }
+                    val totalCount = IslamicContentProvider.adhkarList.size
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier.testTag("adhkar_completion_pill")
+                    ) {
+                        Text(
+                            text = if (isAr) {
+                                "إنجاز أذكار اليوم: $completedCount / $totalCount • جميع الفئات موثقة"
+                            } else {
+                                "Today's Adhkar Progress: $completedCount / $totalCount • Authentic collections"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

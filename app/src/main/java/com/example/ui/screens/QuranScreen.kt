@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +31,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -49,17 +53,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
@@ -73,10 +81,18 @@ import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
 import com.example.data.model.VerseSearchMatch
 import com.example.data.repository.IslamicContentProvider
+import com.example.data.repository.NoorixRepository
 import com.example.data.repository.QuranReadingTrackerState
+import com.example.qurancoach.ReaderCoachOverlayState
 import com.example.ui.components.GlassCard
 import com.example.ui.components.VexoraFooter
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.CoachCorrectGreen
+import com.example.ui.theme.NightReaderBorder
+import com.example.ui.theme.NightReaderCard
+import com.example.ui.theme.NightReaderSecondary
+import com.example.ui.theme.NightReaderSurface
+import com.example.ui.theme.NightReaderText
 import com.example.ui.viewmodel.SurahDetailUiState
 import com.example.ui.viewmodel.SurahListUiState
 import kotlin.math.roundToInt
@@ -111,6 +127,13 @@ fun QuranScreen(
     quranTracker: QuranReadingTrackerState = QuranReadingTrackerState(),
     surahAyahCounts: Map<Int, Int> = emptyMap(),
     onToggleSurahCompleted: (Int) -> Unit = {},
+    onToggleNightComfort: (Boolean) -> Unit = {},
+    readerOverlay: ReaderCoachOverlayState = ReaderCoachOverlayState(),
+    onToggleReaderInlineHide: (Boolean, Float) -> Unit = { _, _ -> },
+    onToggleRevealReaderWord: (String) -> Unit = {},
+    onSetReaderLoopRange: (Boolean, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onOpenVoiceQuranSearch: () -> Unit = {},
+    onOpenCoachForSurah: (Int) -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
@@ -144,6 +167,12 @@ fun QuranScreen(
             onSpeakText = onSpeakText,
             onDownloadSurahAudio = onDownloadSurahAudio,
             onDownloadSurahText = onDownloadSurahText,
+            onToggleNightComfort = onToggleNightComfort,
+            readerOverlay = readerOverlay,
+            onToggleReaderInlineHide = onToggleReaderInlineHide,
+            onToggleRevealReaderWord = onToggleRevealReaderWord,
+            onSetReaderLoopRange = onSetReaderLoopRange,
+            onOpenCoachForSurah = onOpenCoachForSurah,
             onRetry = { onOpenSurah(preferences.lastSurahNumber) }
         )
         return
@@ -323,21 +352,42 @@ fun QuranScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = onOpenDownloadCenter,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("quran_open_downloads_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        if (isAr) {
-                            "مركز التحميل (${storageSummary.quranTextSurahsDownloaded}/114 نص • ${storageSummary.quranAudioSurahsDownloaded} صوت)"
-                        } else {
-                            "Quran Download Center (${storageSummary.quranTextSurahsDownloaded}/114 text • ${storageSummary.quranAudioSurahsDownloaded} audio)"
-                        }
-                    )
+                    OutlinedButton(
+                        onClick = onOpenDownloadCenter,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quran_open_downloads_button")
+                    ) {
+                        Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isAr) {
+                                "التنزيلات (${storageSummary.quranTextSurahsDownloaded}/114)"
+                            } else {
+                                "Downloads (${storageSummary.quranTextSurahsDownloaded}/114)"
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenVoiceQuranSearch,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quran_voice_search_btn")
+                    ) {
+                        Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isAr) "بحث صوتي" else "Voice Search",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -595,50 +645,86 @@ private fun SurahReaderView(
     onSpeakText: (String, String, String) -> Unit,
     onDownloadSurahAudio: (Int) -> Unit,
     onDownloadSurahText: (Int) -> Unit,
+    onToggleNightComfort: (Boolean) -> Unit = {},
+    readerOverlay: ReaderCoachOverlayState = ReaderCoachOverlayState(),
+    onToggleReaderInlineHide: (Boolean, Float) -> Unit = { _, _ -> },
+    onToggleRevealReaderWord: (String) -> Unit = {},
+    onSetReaderLoopRange: (Boolean, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onOpenCoachForSurah: (Int) -> Unit = {},
     onRetry: () -> Unit
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
     var showSettings by remember { mutableStateOf(false) }
+    var showHifzBar by remember { mutableStateOf(false) }
     var showTranslation by remember(isAr) { mutableStateOf(!isAr) }
     var showTafsir by remember(isAr) { mutableStateOf(isAr) }
+    val nightComfort = preferences.nightComfortReader
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Reader Top Toolbar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("quran_reader_back")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Surahs")
-                }
-                if (surahDetailState is SurahDetailUiState.Success) {
-                    val s = surahDetailState.detail.summary
-                    val revLabel = if (isAr) {
-                        if (s.revelationType.equals("Meccan", ignoreCase = true)) "مكية" else "مدنية"
-                    } else {
-                        s.revelationType
-                    }
-                    Column {
-                        Text(
-                            text = if (isAr) s.arabicName else "${s.number}. ${s.englishName}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "$revLabel • ${s.numberOfAyahs} ${if (isAr) "آية" else "Ayahs"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        color = if (nightComfort) NightReaderSurface else Color.Transparent,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Reader Top Toolbar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("quran_reader_back")
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to Surahs",
+                            tint = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    if (surahDetailState is SurahDetailUiState.Success) {
+                        val s = surahDetailState.detail.summary
+                        val juzNum = remember(s.number) { NoorixRepository.computeJuzForSurah(s.number) }
+                        val revLabel = if (isAr) {
+                            if (s.revelationType.equals("Meccan", ignoreCase = true)) "مكية" else "مدنية"
+                        } else {
+                            s.revelationType
+                        }
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (isAr) s.arabicName else "${s.number}. ${s.englishName}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (nightComfort) NightReaderCard else MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.testTag("quran_juz_pill")
+                                ) {
+                                    Text(
+                                        text = if (isAr) "الجزء $juzNum" else "Juz $juzNum",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "$revLabel • ${s.numberOfAyahs} ${if (isAr) "آية" else "Ayahs"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (nightComfort) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
-            }
             if (surahDetailState is SurahDetailUiState.Success) {
                 val sNum = surahDetailState.detail.summary.number
                 val audioReady = sNum in storageSummary.downloadedAudioSurahNumbers
@@ -664,6 +750,20 @@ private fun SurahReaderView(
                         )
                     }
                 }
+            }
+            IconButton(
+                onClick = { showHifzBar = !showHifzBar },
+                modifier = Modifier.testTag("quran_reader_hifz_toggle")
+            ) {
+                Icon(
+                    Icons.Default.GraphicEq,
+                    contentDescription = if (isAr) "أدوات الحفظ والتكرار" else "Hifz & Loop Tools",
+                    tint = if (readerOverlay.inlineHideEnabled || readerOverlay.loopEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
             IconButton(
                 onClick = { showSettings = !showSettings },
@@ -704,6 +804,18 @@ private fun SurahReaderView(
                     Text(if (isAr) "التفسير الميسر" else "Tafsir Al-Muyassar")
                     Switch(checked = showTafsir, onCheckedChange = { showTafsir = it })
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (isAr) "وضع القراءة المريح للعين" else "Eye-Comfort Night Reader")
+                    Switch(
+                        checked = nightComfort,
+                        onCheckedChange = onToggleNightComfort,
+                        modifier = Modifier.testTag("quran_night_reader_switch")
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (isAr) "القارئ:" else "Reciter:",
@@ -719,6 +831,84 @@ private fun SurahReaderView(
                             label = { Text(if (isAr) reciter.nameAr else reciter.nameEn) }
                         )
                     }
+                }
+            }
+        }
+
+        if (showHifzBar && surahDetailState is SurahDetailUiState.Success) {
+            val detail = surahDetailState.detail
+            val maxAyah = detail.ayahs.size.coerceAtLeast(1)
+            var loopFrom by remember(detail.summary.number) { mutableIntStateOf(readerOverlay.loopFromAyah.coerceIn(1, maxAyah)) }
+            var loopTo by remember(detail.summary.number) { mutableIntStateOf(readerOverlay.loopToAyah.coerceIn(loopFrom, maxAyah)) }
+            GlassCard(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .testTag("quran_reader_hifz_panel")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (isAr) "إخفاء كلمات للمراجعة" else "Inline Hifz Word Hiding")
+                    Switch(
+                        checked = readerOverlay.inlineHideEnabled,
+                        onCheckedChange = { onToggleReaderInlineHide(it, readerOverlay.inlineHideFraction) },
+                        modifier = Modifier.testTag("quran_reader_inline_hide_switch")
+                    )
+                }
+                if (readerOverlay.inlineHideEnabled) {
+                    Slider(
+                        value = readerOverlay.inlineHideFraction,
+                        onValueChange = { onToggleReaderInlineHide(true, it) },
+                        valueRange = 0.2f..0.85f
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (isAr) "تكرار نطاق آيات ($loopFrom–$loopTo)" else "Loop Ayahs ($loopFrom–$loopTo)")
+                    Switch(
+                        checked = readerOverlay.loopEnabled,
+                        onCheckedChange = { enabled ->
+                            onSetReaderLoopRange(enabled, loopFrom, loopTo, readerOverlay.ayahRepeatTarget)
+                        },
+                        modifier = Modifier.testTag("quran_reader_loop_switch")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = { if (loopFrom > 1) loopFrom-- }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("-") }
+                    Text("$loopFrom")
+                    OutlinedButton(onClick = { if (loopFrom < loopTo) loopFrom++ }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+") }
+                    Text("→")
+                    OutlinedButton(onClick = { if (loopTo > loopFrom) loopTo-- }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("-") }
+                    Text("$loopTo")
+                    OutlinedButton(onClick = { if (loopTo < maxAyah) loopTo++ }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+") }
+                    Spacer(modifier = Modifier.weight(1f))
+                    listOf(1, 3, 5).forEach { rep ->
+                        FilterChip(
+                            selected = readerOverlay.ayahRepeatTarget == rep,
+                            onClick = { onSetReaderLoopRange(readerOverlay.loopEnabled, loopFrom, loopTo, rep) },
+                            label = { Text("${rep}x") }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(
+                    onClick = { onOpenCoachForSurah(detail.summary.number) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quran_reader_open_coach_btn")
+                ) {
+                    Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isAr) "تدريب حي في مدرب القرآن v5.0" else "Practice in AI Coach v5.0")
                 }
             }
         }
@@ -847,15 +1037,15 @@ private fun SurahReaderView(
                         }
 
                         GlassCard(
-                            containerColor = if (isActive) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                            } else {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                            containerColor = when {
+                                isActive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                nightComfort -> NightReaderCard
+                                else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
                             },
-                            borderColor = if (isActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                            borderColor = when {
+                                isActive -> MaterialTheme.colorScheme.primary
+                                nightComfort -> NightReaderBorder
+                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
                             }
                         ) {
                             Row(
@@ -928,22 +1118,70 @@ private fun SurahReaderView(
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = ayah.arabicText,
-                                fontFamily = AmiriFontFamily,
-                                fontSize = preferences.quranFontSizeSp.sp,
-                                lineHeight = (preferences.quranFontSizeSp * 1.7f).sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            if (readerOverlay.inlineHideEnabled) {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.Start),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val words = ayah.arabicText.split(Regex("\\s+")).filter { it.isNotBlank() }
+                                        val step = ((1f / readerOverlay.inlineHideFraction.coerceAtLeast(0.2f)).roundToInt()).coerceIn(2, 5)
+                                        words.forEachIndexed { wIdx, word ->
+                                            val wKey = "${detail.summary.number}:${ayah.numberInSurah}:$wIdx"
+                                            val isMasked = ((wIdx + ayah.numberInSurah) % step == 0) &&
+                                                wKey !in readerOverlay.revealedReaderWordKeys
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isMasked) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else if (wKey in readerOverlay.revealedReaderWordKeys) {
+                                                    CoachCorrectGreen.copy(alpha = 0.14f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        if (isMasked) onToggleRevealReaderWord(wKey)
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = if (isMasked) "____" else word,
+                                                    fontFamily = AmiriFontFamily,
+                                                    fontSize = preferences.quranFontSizeSp.sp,
+                                                    color = if (isMasked) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else if (nightComfort && !isActive) {
+                                                        NightReaderText
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = ayah.arabicText,
+                                    fontFamily = AmiriFontFamily,
+                                    fontSize = preferences.quranFontSizeSp.sp,
+                                    lineHeight = (preferences.quranFontSizeSp * 1.7f).sp,
+                                    color = if (nightComfort && !isActive) NightReaderText else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
 
                             if (showTranslation && ayah.englishTranslation.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = ayah.englishTranslation,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (nightComfort && !isActive) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -951,7 +1189,7 @@ private fun SurahReaderView(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    color = if (nightComfort) NightReaderSurface else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
@@ -967,6 +1205,7 @@ private fun SurahReaderView(
                                             fontFamily = AmiriFontFamily,
                                             fontSize = 17.sp,
                                             lineHeight = 28.sp,
+                                            color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface,
                                             textAlign = TextAlign.End,
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -984,5 +1223,6 @@ private fun SurahReaderView(
 
             SurahDetailUiState.Idle -> {}
         }
+    }
     }
 }
