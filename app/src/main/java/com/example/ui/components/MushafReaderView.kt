@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
+import com.example.audio.CalmCuePlayer
 import com.example.data.model.AppLanguage
 import com.example.data.model.AyahItem
 import com.example.data.model.ReadingPalette
@@ -284,6 +285,7 @@ fun MushafPageReader(
         if (granted) {
             micPermissionMessage = null
             onSyncCoachSurah(detail, pageStartAyah, pageEndAyah)
+            CalmCuePlayer.playMicOpen()
             onStartLiveRecitation()
         } else {
             micPermissionMessage = if (isAr) {
@@ -305,6 +307,7 @@ fun MushafPageReader(
             if (granted) {
                 micPermissionMessage = null
                 onSyncCoachSurah(detail, pageStartAyah, pageEndAyah)
+                CalmCuePlayer.playMicOpen()
                 onStartLiveRecitation()
             } else {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
