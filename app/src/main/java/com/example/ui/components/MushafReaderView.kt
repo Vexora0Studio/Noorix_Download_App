@@ -144,6 +144,7 @@ import com.example.ui.theme.WarmNightSurface
 import com.example.ui.theme.WarmNightSurfaceVariant
 import com.example.ui.theme.WarmNightTextPrimary
 import com.example.ui.theme.WarmNightTextSecondary
+import com.example.ui.theme.rememberUthmaniFamily
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -250,6 +251,7 @@ fun MushafPageReader(
     onOpenVoiceSearch: () -> Unit
 ) {
     val context = LocalContext.current
+    val quranFont = rememberUthmaniFamily(AmiriFontFamily)
     val isAr = preferences.language == AppLanguage.ARABIC
     val ayahsPerPage = when {
         detail.summary.number == 1 -> 7
@@ -431,7 +433,7 @@ fun MushafPageReader(
                             ) {
                                 Text(
                                     text = if (isAr) detail.summary.arabicName else detail.summary.englishName,
-                                    fontFamily = AmiriFontFamily,
+                                    fontFamily = quranFont,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = inkPrimary,
@@ -568,7 +570,7 @@ fun MushafPageReader(
                         if (detail.summary.number != 1 && detail.summary.number != 9) {
                             Text(
                                 text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                                fontFamily = AmiriFontFamily,
+                                fontFamily = quranFont,
                                 fontSize = (preferences.quranFontSizeSp + 2f).coerceIn(22f, 36f).sp,
                                 color = inkPrimary,
                                 textAlign = TextAlign.Center,
@@ -672,7 +674,7 @@ fun MushafPageReader(
                                         if (isWordHidden) {
                                             Text(
                                                 text = "ــــــ",
-                                                fontFamily = AmiriFontFamily,
+                                                fontFamily = quranFont,
                                                 fontSize = preferences.quranFontSizeSp.sp,
                                                 color = emeraldAccent.copy(alpha = 0.72f),
                                                 textDecoration = TextDecoration.Underline
@@ -680,7 +682,7 @@ fun MushafPageReader(
                                         } else {
                                             Text(
                                                 text = word,
-                                                fontFamily = AmiriFontFamily,
+                                                fontFamily = quranFont,
                                                 fontSize = preferences.quranFontSizeSp.sp,
                                                 lineHeight = (preferences.quranFontSizeSp * 1.55f).sp,
                                                 color = wordColor
@@ -880,7 +882,7 @@ fun MushafPageReader(
                 ) {
                     Text(
                         text = coachLiveState.recognizedTranscript,
-                        fontFamily = AmiriFontFamily,
+                        fontFamily = quranFont,
                         fontSize = 16.sp,
                         color = inkPrimary,
                         maxLines = 2,
@@ -1606,6 +1608,7 @@ fun MushafSurahBanner(
     filigreeFillOverride: Color? = null,
     textColorOverride: Color? = null
 ) {
+    val quranFont = rememberUthmaniFamily(AmiriFontFamily)
     val outerStroke = outerStrokeOverride ?: if (mushafDarkStyle) Color(0xFFE7E2D4) else Color(0xFF2F3E2E)
     val innerFill = innerFillOverride ?: if (mushafDarkStyle) Color(0xFF1A1B19) else Color(0xFFF3EBCE)
     val filigreeFill = filigreeFillOverride ?: if (mushafDarkStyle) Color(0xFFDAD5C6) else Color(0xFF3A4D39)
@@ -1688,7 +1691,7 @@ fun MushafSurahBanner(
         }
         Text(
             text = surahArabicName,
-            fontFamily = AmiriFontFamily,
+            fontFamily = quranFont,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             color = textColorOverride ?: if (mushafDarkStyle) Color(0xFFF6F3EB) else Color(0xFF1F2B1D),
@@ -1706,6 +1709,7 @@ fun MushafAyahRosette(
     ringColorOverride: Color? = null,
     textColorOverride: Color? = null
 ) {
+    val quranFont = rememberUthmaniFamily(AmiriFontFamily)
     val ringColor = when {
         highlighted -> Color(0xFF22C58B)
         ringColorOverride != null -> ringColorOverride
@@ -1757,7 +1761,7 @@ fun MushafAyahRosette(
         }
         Text(
             text = toArabicIndicDigits(ayahNumber),
-            fontFamily = AmiriFontFamily,
+            fontFamily = quranFont,
             fontSize = if (ayahNumber >= 100) 10.sp else 12.sp,
             fontWeight = FontWeight.Bold,
             color = textColor,
