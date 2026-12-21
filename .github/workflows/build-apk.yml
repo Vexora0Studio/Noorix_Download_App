@@ -31,7 +31,55 @@ jobs:
           fi
           if [ ! -f .env ]; then cp .env.example .env; fi
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          if [ -f ci/google-services.json ]; then cp ci/google-services.json app/google-services.json; fi
+          cat > app/google-services.json <<'GSJ'
+          {
+            "project_info": {
+              "project_number": "395710951820",
+              "project_id": "com-aistudio-noorix-vxmz-defb2",
+              "storage_bucket": "com-aistudio-noorix-vxmz-defb2.firebasestorage.app"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:395710951820:android:f6972ed0db5ae4f63626a9",
+                  "android_client_info": {
+                    "package_name": "com.aistudio.noorix.vxmzpk"
+                  }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "395710951820-04e3tpq0e53349r2l9lckkfam2o6pl6v.apps.googleusercontent.com",
+                    "client_type": 1,
+                    "android_info": {
+                      "package_name": "com.aistudio.noorix.vxmzpk",
+                      "certificate_hash": "0962820e0cdb6c19d8ebfe8a899f81faa0e3ba80"
+                    }
+                  },
+                  {
+                    "client_id": "395710951820-d44p2bsutlomqlqifsslho9lictccedk.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyBkbnO2_Q_3Idewwq4Qkrj_pjw8fNldlyM"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": [
+                      {
+                        "client_id": "395710951820-d44p2bsutlomqlqifsslho9lictccedk.apps.googleusercontent.com",
+                        "client_type": 3
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          GSJ
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
