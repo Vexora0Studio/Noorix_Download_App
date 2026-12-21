@@ -106,6 +106,7 @@ import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
 import com.example.data.model.AppLanguage
 import com.example.data.model.AyahItem
+import com.example.data.model.ReadingPalette
 import com.example.data.model.SurahDetail
 import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
@@ -121,6 +122,27 @@ import com.example.ui.theme.CoachCurrentBlue
 import com.example.ui.theme.CoachMistakeRed
 import com.example.ui.theme.CoachUncertainOrange
 import com.example.ui.theme.IslamicGold
+import com.example.ui.theme.MutedDayBackground
+import com.example.ui.theme.MutedDayOutline
+import com.example.ui.theme.MutedDayPrimary
+import com.example.ui.theme.MutedDaySurface
+import com.example.ui.theme.MutedDaySurfaceVariant
+import com.example.ui.theme.MutedDayTextPrimary
+import com.example.ui.theme.MutedDayTextSecondary
+import com.example.ui.theme.SepiaBackground
+import com.example.ui.theme.SepiaOutline
+import com.example.ui.theme.SepiaPrimary
+import com.example.ui.theme.SepiaSurface
+import com.example.ui.theme.SepiaSurfaceVariant
+import com.example.ui.theme.SepiaTextPrimary
+import com.example.ui.theme.SepiaTextSecondary
+import com.example.ui.theme.WarmNightBackground
+import com.example.ui.theme.WarmNightOutline
+import com.example.ui.theme.WarmNightPrimary
+import com.example.ui.theme.WarmNightSurface
+import com.example.ui.theme.WarmNightSurfaceVariant
+import com.example.ui.theme.WarmNightTextPrimary
+import com.example.ui.theme.WarmNightTextSecondary
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -193,6 +215,7 @@ fun MushafPageReader(
     quranPagesReadToday: Int,
     quranDailyPagesTarget: Int,
     mushafDarkStyle: Boolean,
+    readingPalette: ReadingPalette = ReadingPalette.DEFAULT,
     readerOverlay: ReaderCoachOverlayState,
     coachLiveState: LiveCoachUiState,
     coachSpeechState: LiveSpeechState,
@@ -289,13 +312,15 @@ fun MushafPageReader(
         }
     }
 
-    // Palette matching the crisp dark Mushaf screenshot or classic cream Mushaf paper
-    val canvasBg = if (mushafDarkStyle) Color(0xFF141514) else Color(0xFFFAF5E8)
-    val topBarBg = if (mushafDarkStyle) Color(0xFF1C1D1B) else Color(0xFFF1E9D4)
-    val inkPrimary = if (mushafDarkStyle) Color(0xFFF3F0E8) else Color(0xFF1D241C)
-    val inkSecondary = if (mushafDarkStyle) Color(0xFFA8ABA3) else Color(0xFF5D6358)
-    val borderColor = if (mushafDarkStyle) Color(0xFF3A3C37) else Color(0xFFD5C6A1)
-    val pillBg = if (mushafDarkStyle) Color(0xFF262724) else Color(0xFFEAE0C6)
+    val mushafColors = remember(readingPalette, mushafDarkStyle) {
+        resolveMushafPaletteColors(readingPalette, mushafDarkStyle)
+    }
+    val canvasBg = mushafColors.canvasBg
+    val topBarBg = mushafColors.topBarBg
+    val inkPrimary = mushafColors.inkPrimary
+    val inkSecondary = mushafColors.inkSecondary
+    val borderColor = mushafColors.borderColor
+    val pillBg = mushafColors.pillBg
     val emeraldAccent = Color(0xFF22C58B)
 
     val (mushafPageNum, currentJuz, currentHizb) = remember(
@@ -528,7 +553,11 @@ fun MushafPageReader(
                     if (safePageIndex == 0) {
                         MushafSurahBanner(
                             surahArabicName = detail.summary.arabicName,
-                            mushafDarkStyle = mushafDarkStyle,
+                            mushafDarkStyle = mushafColors.isLightInk,
+                            outerStrokeOverride = mushafColors.bannerOuterStroke,
+                            innerFillOverride = mushafColors.bannerInnerFill,
+                            filigreeFillOverride = mushafColors.bannerFiligreeFill,
+                            textColorOverride = mushafColors.bannerTextColor,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 12.dp)
@@ -591,7 +620,7 @@ fun MushafPageReader(
                                     val isWordHidden = hiddenByCoach || hiddenByReaderOverlay
 
                                     val tajweedWordColor = if (highlightTajweed) {
-                                        resolveTajweedWordAccent(word, mushafDarkStyle)
+                                        resolveTajweedWordAccent(word, mushafColors.isLightInk)
                                     } else {
                                         null
                                     }
@@ -605,18 +634,18 @@ fun MushafPageReader(
                                             if (hasRecitedWords || coachSpeechState.isListening) Color(0xFF38BDF8) else inkPrimary
                                         }
                                         tajweedWordColor != null -> tajweedWordColor
-                                        isPlayingAyah -> emeraldAccent
+                                        isPlayingAyah -> if (readingPalette == ReadingPalette.DEFAULT) emeraldAccent else inkPrimary
                                         else -> inkPrimary
                                     }
 
                                     val wordBg = when {
-                                        isWordHidden -> if (mushafDarkStyle) Color(0xFF282B27) else Color(0xFFE6DEC5)
+                                        isWordHidden -> mushafColors.hiddenWordBg
                                         eval?.state == RecitedWordState.ACTIVE_CURRENT && (hasRecitedWords || coachSpeechState.isListening) -> {
                                             Color(0xFF38BDF8).copy(alpha = 0.16f)
                                         }
                                         eval?.state == RecitedWordState.CONFIRMED_MISTAKE -> CoachMistakeRed.copy(alpha = 0.18f)
                                         isFocusedAyah && highlightTajweed -> IslamicGold.copy(alpha = 0.14f)
-                                        isPlayingAyah -> emeraldAccent.copy(alpha = 0.14f)
+                                        isPlayingAyah -> mushafColors.ayahHighlightBg
                                         else -> Color.Transparent
                                     }
 
@@ -660,8 +689,10 @@ fun MushafPageReader(
                                 // Ornate inline Ayah Rosette
                                 MushafAyahRosette(
                                     ayahNumber = ayah.numberInSurah,
-                                    darkStyle = mushafDarkStyle,
+                                    darkStyle = mushafColors.isLightInk,
                                     highlighted = isFocusedAyah || isPlayingAyah,
+                                    ringColorOverride = mushafColors.ayahRingColor,
+                                    textColorOverride = mushafColors.inkPrimary,
                                     onClick = {
                                         focusedAyah = ayah
                                         onInspectAyah(ayah)
@@ -808,7 +839,7 @@ fun MushafPageReader(
                     }
 
                     // Extra bottom breathing room for floating bottom bar
-                    Spacer(modifier = Modifier.height(140.dp))
+                    Spacer(modifier = Modifier.height(192.dp))
                 }
             }
         }
@@ -900,6 +931,66 @@ fun MushafPageReader(
                             selected = false,
                             onClick = onRevealAllWords,
                             label = { Text(if (isAr) "كشف الكل" else "Reveal All") }
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mushaf_recitation_quick_row"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val quickActions: List<Triple<String, String, () -> Unit>> = listOf(
+                    Triple(if (isAr) "أخطاء" else "Mistakes", "mushaf_quick_mistakes_btn", onOpenMistakeHistory),
+                    Triple(if (isAr) "وقف" else "Stop", "mushaf_quick_stop_btn", onStopAndSaveRecitation),
+                    Triple(if (isAr) "تلميح" else "Hint", "mushaf_quick_hint_btn", onRevealNextWord)
+                )
+                quickActions.forEach { (label, tag, action) ->
+                    Surface(
+                        onClick = action,
+                        shape = RoundedCornerShape(50),
+                        color = pillBg,
+                        border = BorderStroke(1.dp, borderColor),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag(tag)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = inkPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    onClick = triggerMicToggle,
+                    shape = RoundedCornerShape(50),
+                    color = if (coachSpeechState.isListening) CoachMistakeRed else pillBg,
+                    border = BorderStroke(1.dp, if (coachSpeechState.isListening) CoachMistakeRed else borderColor),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("mushaf_quick_mic_btn")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (coachSpeechState.isListening) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = if (coachSpeechState.isListening) {
+                                if (isAr) "إيقاف وحفظ التلاوة" else "Stop & Save Recitation"
+                            } else {
+                                if (isAr) "بدء التلاوة الحية" else "Start Live Recitation"
+                            },
+                            tint = if (coachSpeechState.isListening) Color.White else inkPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -1396,15 +1487,125 @@ private fun MushafGlowingMicFab(
     }
 }
 
+private data class MushafPaletteColors(
+    val canvasBg: Color,
+    val topBarBg: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val borderColor: Color,
+    val pillBg: Color,
+    val hiddenWordBg: Color,
+    val bannerOuterStroke: Color,
+    val bannerInnerFill: Color,
+    val bannerFiligreeFill: Color,
+    val bannerTextColor: Color,
+    val ayahRingColor: Color,
+    val ayahHighlightBg: Color,
+    val isLightInk: Boolean
+)
+
+private fun resolveMushafPaletteColors(
+    readingPalette: ReadingPalette,
+    mushafDarkStyle: Boolean
+): MushafPaletteColors = when (readingPalette) {
+    ReadingPalette.WARM_NIGHT -> MushafPaletteColors(
+        canvasBg = WarmNightBackground,
+        topBarBg = WarmNightSurface,
+        inkPrimary = WarmNightTextPrimary,
+        inkSecondary = WarmNightTextSecondary,
+        borderColor = WarmNightOutline,
+        pillBg = WarmNightSurfaceVariant,
+        hiddenWordBg = WarmNightSurfaceVariant,
+        bannerOuterStroke = WarmNightOutline,
+        bannerInnerFill = WarmNightSurface,
+        bannerFiligreeFill = WarmNightTextSecondary,
+        bannerTextColor = WarmNightTextPrimary,
+        ayahRingColor = WarmNightTextSecondary,
+        ayahHighlightBg = WarmNightPrimary.copy(alpha = 0.22f),
+        isLightInk = true
+    )
+    ReadingPalette.MUTED_DAY -> MushafPaletteColors(
+        canvasBg = MutedDayBackground,
+        topBarBg = MutedDaySurface,
+        inkPrimary = MutedDayTextPrimary,
+        inkSecondary = MutedDayTextSecondary,
+        borderColor = MutedDayOutline,
+        pillBg = MutedDaySurfaceVariant,
+        hiddenWordBg = MutedDaySurfaceVariant,
+        bannerOuterStroke = MutedDayOutline,
+        bannerInnerFill = MutedDaySurface,
+        bannerFiligreeFill = MutedDayTextSecondary,
+        bannerTextColor = MutedDayTextPrimary,
+        ayahRingColor = MutedDayTextSecondary,
+        ayahHighlightBg = MutedDayPrimary.copy(alpha = 0.22f),
+        isLightInk = false
+    )
+    ReadingPalette.SEPIA_READING -> MushafPaletteColors(
+        canvasBg = SepiaBackground,
+        topBarBg = SepiaSurface,
+        inkPrimary = SepiaTextPrimary,
+        inkSecondary = SepiaTextSecondary,
+        borderColor = SepiaOutline,
+        pillBg = SepiaSurfaceVariant,
+        hiddenWordBg = SepiaSurfaceVariant,
+        bannerOuterStroke = SepiaOutline,
+        bannerInnerFill = SepiaSurface,
+        bannerFiligreeFill = SepiaTextSecondary,
+        bannerTextColor = SepiaTextPrimary,
+        ayahRingColor = SepiaTextSecondary,
+        ayahHighlightBg = SepiaPrimary.copy(alpha = 0.22f),
+        isLightInk = false
+    )
+    ReadingPalette.DEFAULT -> if (mushafDarkStyle) {
+        MushafPaletteColors(
+            canvasBg = Color(0xFF141514),
+            topBarBg = Color(0xFF1C1D1B),
+            inkPrimary = Color(0xFFF3F0E8),
+            inkSecondary = Color(0xFFA8ABA3),
+            borderColor = Color(0xFF3A3C37),
+            pillBg = Color(0xFF262724),
+            hiddenWordBg = Color(0xFF282B27),
+            bannerOuterStroke = Color(0xFFE7E2D4),
+            bannerInnerFill = Color(0xFF1A1B19),
+            bannerFiligreeFill = Color(0xFFDAD5C6),
+            bannerTextColor = Color(0xFFF6F3EB),
+            ayahRingColor = Color(0xFFCBC8BD),
+            ayahHighlightBg = Color(0xFF22C58B).copy(alpha = 0.14f),
+            isLightInk = true
+        )
+    } else {
+        MushafPaletteColors(
+            canvasBg = Color(0xFFFAF5E8),
+            topBarBg = Color(0xFFF1E9D4),
+            inkPrimary = Color(0xFF1D241C),
+            inkSecondary = Color(0xFF5D6358),
+            borderColor = Color(0xFFD5C6A1),
+            pillBg = Color(0xFFEAE0C6),
+            hiddenWordBg = Color(0xFFE6DEC5),
+            bannerOuterStroke = Color(0xFF2F3E2E),
+            bannerInnerFill = Color(0xFFF3EBCE),
+            bannerFiligreeFill = Color(0xFF3A4D39),
+            bannerTextColor = Color(0xFF1F2B1D),
+            ayahRingColor = Color(0xFF3E563C),
+            ayahHighlightBg = Color(0xFF22C58B).copy(alpha = 0.14f),
+            isLightInk = false
+        )
+    }
+}
+
 @Composable
 fun MushafSurahBanner(
     surahArabicName: String,
     mushafDarkStyle: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    outerStrokeOverride: Color? = null,
+    innerFillOverride: Color? = null,
+    filigreeFillOverride: Color? = null,
+    textColorOverride: Color? = null
 ) {
-    val outerStroke = if (mushafDarkStyle) Color(0xFFE7E2D4) else Color(0xFF2F3E2E)
-    val innerFill = if (mushafDarkStyle) Color(0xFF1A1B19) else Color(0xFFF3EBCE)
-    val filigreeFill = if (mushafDarkStyle) Color(0xFFDAD5C6) else Color(0xFF3A4D39)
+    val outerStroke = outerStrokeOverride ?: if (mushafDarkStyle) Color(0xFFE7E2D4) else Color(0xFF2F3E2E)
+    val innerFill = innerFillOverride ?: if (mushafDarkStyle) Color(0xFF1A1B19) else Color(0xFFF3EBCE)
+    val filigreeFill = filigreeFillOverride ?: if (mushafDarkStyle) Color(0xFFDAD5C6) else Color(0xFF3A4D39)
 
     Box(
         contentAlignment = Alignment.Center,
@@ -1487,7 +1688,7 @@ fun MushafSurahBanner(
             fontFamily = AmiriFontFamily,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
-            color = if (mushafDarkStyle) Color(0xFFF6F3EB) else Color(0xFF1F2B1D),
+            color = textColorOverride ?: if (mushafDarkStyle) Color(0xFFF6F3EB) else Color(0xFF1F2B1D),
             textAlign = TextAlign.Center
         )
     }
@@ -1498,15 +1699,19 @@ fun MushafAyahRosette(
     ayahNumber: Int,
     darkStyle: Boolean,
     highlighted: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    ringColorOverride: Color? = null,
+    textColorOverride: Color? = null
 ) {
     val ringColor = when {
         highlighted -> Color(0xFF22C58B)
+        ringColorOverride != null -> ringColorOverride
         darkStyle -> Color(0xFFCBC8BD)
         else -> Color(0xFF3E563C)
     }
     val textColor = when {
         highlighted -> Color(0xFF22C58B)
+        textColorOverride != null -> textColorOverride
         darkStyle -> Color(0xFFF3F0E8)
         else -> Color(0xFF1D241C)
     }

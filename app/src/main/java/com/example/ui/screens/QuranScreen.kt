@@ -84,6 +84,7 @@ import com.example.audio.AudioSourceKind
 import com.example.data.model.AppLanguage
 import com.example.data.model.AyahItem
 import com.example.data.model.OfflineStorageSummary
+import com.example.data.model.ReadingPalette
 import com.example.data.model.SurahDetail
 import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
@@ -925,6 +926,35 @@ private fun SurahReaderView(
     var showTafsir by remember(isAr) { mutableStateOf(isAr) }
     var inspectedAyah by remember { mutableStateOf<AyahItem?>(null) }
     val nightComfort = preferences.nightComfortReader
+    val hasCustomPalette = preferences.readingPalette != ReadingPalette.DEFAULT
+    val useNightReaderColors = nightComfort && !hasCustomPalette
+    val readerSurfaceColor = when {
+        hasCustomPalette -> MaterialTheme.colorScheme.background
+        useNightReaderColors -> NightReaderSurface
+        else -> Color.Transparent
+    }
+    val readerCardColor = when {
+        hasCustomPalette -> MaterialTheme.colorScheme.surface
+        useNightReaderColors -> NightReaderCard
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+    }
+    val readerCardBorder = when {
+        hasCustomPalette -> MaterialTheme.colorScheme.outline
+        useNightReaderColors -> NightReaderBorder
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    }
+    val readerTextPrimary = if (useNightReaderColors) NightReaderText else MaterialTheme.colorScheme.onSurface
+    val readerTextSecondary = if (useNightReaderColors) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val readerPillColor = when {
+        hasCustomPalette -> MaterialTheme.colorScheme.surfaceVariant
+        useNightReaderColors -> NightReaderCard
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val readerTafsirBg = when {
+        hasCustomPalette -> MaterialTheme.colorScheme.surfaceVariant
+        useNightReaderColors -> NightReaderSurface
+        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+    }
 
     val readerSettingsOverlayCard: @Composable () -> Unit = {
         GlassCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -1095,6 +1125,7 @@ private fun SurahReaderView(
                 quranPagesReadToday = quranPagesReadToday,
                 quranDailyPagesTarget = quranDailyPagesTarget,
                 mushafDarkStyle = mushafDarkStyle,
+                readingPalette = preferences.readingPalette,
                 readerOverlay = readerOverlay,
                 coachLiveState = coachLiveState,
                 coachSpeechState = coachSpeechState,
@@ -1166,7 +1197,7 @@ private fun SurahReaderView(
         }
     } else {
         Surface(
-            color = if (nightComfort) NightReaderSurface else Color.Transparent,
+            color = readerSurfaceColor,
             modifier = Modifier.fillMaxSize()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -1186,7 +1217,7 @@ private fun SurahReaderView(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Surahs",
-                            tint = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface
+                            tint = readerTextPrimary
                         )
                     }
                     if (surahDetailState is SurahDetailUiState.Success) {
@@ -1206,18 +1237,18 @@ private fun SurahReaderView(
                                     text = if (isAr) s.arabicName else "${s.number}. ${s.englishName}",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface
+                                    color = readerTextPrimary
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = if (nightComfort) NightReaderCard else MaterialTheme.colorScheme.primaryContainer,
+                                    color = readerPillColor,
                                     modifier = Modifier.testTag("quran_juz_pill")
                                 ) {
                                     Text(
                                         text = if (isAr) "الجزء $juzNum" else "Juz $juzNum",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.primary,
+                                        color = if (useNightReaderColors) NightReaderText else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
@@ -1225,7 +1256,7 @@ private fun SurahReaderView(
                             Text(
                                 text = "$revLabel • ${s.numberOfAyahs} ${if (isAr) "آية" else "Ayahs"}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (nightComfort) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = readerTextSecondary
                             )
                         }
                     }
@@ -1434,14 +1465,13 @@ private fun SurahReaderView(
 
                         GlassCard(
                             containerColor = when {
+                                isActive && hasCustomPalette -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                                 isActive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                                nightComfort -> NightReaderCard
-                                else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                                else -> readerCardColor
                             },
                             borderColor = when {
                                 isActive -> MaterialTheme.colorScheme.primary
-                                nightComfort -> NightReaderBorder
-                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                                else -> readerCardBorder
                             }
                         ) {
                             Row(
@@ -1587,7 +1617,7 @@ private fun SurahReaderView(
                                                     fontSize = preferences.quranFontSizeSp.sp,
                                                     color = if (isMasked) {
                                                         MaterialTheme.colorScheme.primary
-                                                    } else if (nightComfort && !isActive) {
+                                                    } else if (useNightReaderColors && !isActive) {
                                                         NightReaderText
                                                     } else {
                                                         MaterialTheme.colorScheme.onSurface
@@ -1604,7 +1634,7 @@ private fun SurahReaderView(
                                     fontFamily = AmiriFontFamily,
                                     fontSize = preferences.quranFontSizeSp.sp,
                                     lineHeight = (preferences.quranFontSizeSp * 1.7f).sp,
-                                    color = if (nightComfort && !isActive) NightReaderText else MaterialTheme.colorScheme.onSurface,
+                                    color = if (useNightReaderColors && !isActive) NightReaderText else MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.End,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1615,7 +1645,7 @@ private fun SurahReaderView(
                                 Text(
                                     text = ayah.englishTranslation,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (nightComfort && !isActive) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (useNightReaderColors && !isActive) NightReaderSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -1623,7 +1653,7 @@ private fun SurahReaderView(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (nightComfort) NightReaderSurface else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    color = readerTafsirBg,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
@@ -1639,7 +1669,7 @@ private fun SurahReaderView(
                                             fontFamily = AmiriFontFamily,
                                             fontSize = 17.sp,
                                             lineHeight = 28.sp,
-                                            color = if (nightComfort) NightReaderText else MaterialTheme.colorScheme.onSurface,
+                                            color = readerTextPrimary,
                                             textAlign = TextAlign.End,
                                             modifier = Modifier.fillMaxWidth()
                                         )
