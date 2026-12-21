@@ -24,10 +24,29 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0" || true
       - name: Accept SDK licenses
         run: yes | sdkmanager --licenses > /dev/null || true
+      - name: Prepare signing key and env
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          if [ ! -f .env ]; then cp .env.example .env; fi
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ci-build.log
+      - name: Publish build log on failure
+        if: always()
+        run: |
+          if [ -f ci-build.log ]; then
+            git config user.name "ci"
+            git config user.email "ci@users.noreply.github.com"
+            git checkout -B ci-log
+            git add -f ci-build.log
+            git commit -m "ci build log ${GITHUB_SHA::7}" || true
+            git push -f origin ci-log || true
+          fi
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
