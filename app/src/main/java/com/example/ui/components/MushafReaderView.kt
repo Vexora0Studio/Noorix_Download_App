@@ -844,15 +844,13 @@ fun MushafPageReader(
                     }
 
                     // Extra bottom breathing room for floating bottom bar
-                    Spacer(modifier = Modifier.height(192.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
-        }
 
         // 3. Bottom Tarteel-Style Floating Bar (.navigationBarsPadding)
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1138,6 +1136,7 @@ fun MushafPageReader(
                     modifier = Modifier.testTag("mushaf_live_mic_fab")
                 )
             }
+        }
         }
     }
 
