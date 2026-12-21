@@ -919,7 +919,7 @@ private fun SurahReaderView(
     val context = LocalContext.current
     val isAr = preferences.language == AppLanguage.ARABIC
     var isMushafMode by remember(initialAudioMode) { mutableStateOf(!initialAudioMode) }
-    var mushafDarkStyle by remember { mutableStateOf(true) }
+    var mushafDarkStyle by remember { mutableStateOf(preferences.nightComfortReader) }
     var showSettings by remember { mutableStateOf(false) }
     var showHifzBar by remember { mutableStateOf(false) }
     var showTranslation by remember(isAr) { mutableStateOf(!isAr) }
