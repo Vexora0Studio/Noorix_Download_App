@@ -46,6 +46,17 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
+import com.example.data.cloud.CloudAiConfig
 import com.example.data.model.AppLanguage
 import com.example.data.model.PrayerSchedule
 import com.example.data.model.UserPreferences
@@ -57,6 +68,8 @@ import com.example.data.repository.ZakatCalculationResult
 import com.example.data.repository.ZakatSettings
 import com.example.ui.components.GlassCard
 import com.example.ui.components.VexoraFooter
+import com.example.ui.theme.ForestGreen
+import com.example.ui.theme.IslamicGold
 import java.util.Locale
 
 @Composable
@@ -202,10 +215,34 @@ private fun LifeMetricRow(
     }
 }
 
+private data class RamadanComingSoonModule(
+    val id: String,
+    val titleAr: String,
+    val titleEn: String,
+    val descAr: String,
+    val descEn: String
+)
+
+private val ramadanComingSoonModules = listOf(
+    RamadanComingSoonModule("imsakiyah", "إمساكية رمضان الذكية", "Smart Ramadan Imsakiyah", "جدول شهري كامل للسحور والإفطار", "Full 30-day Suhoor & Iftar calendar"),
+    RamadanComingSoonModule("suhoor_alert", "منبه السحور والإفطار", "Suhoor & Iftar Alerts", "تنبيهات ذكية قبل الفجر والمغرب", "Dedicated pre-dawn & sunset alerts"),
+    RamadanComingSoonModule("ramadan_adhkar", "أذكار وأدعية رمضان", "Ramadan Adhkar & Duas", "أدعية الإفطار والتهجد مأثورة", "Authentic Iftar & Qiyam supplications"),
+    RamadanComingSoonModule("khatmah", "خطة ختمة رمضان", "Ramadan Khatmah Planner", "توزيع الأجزاء اليومية حسب وقتك", "Custom Juz pacing for full completion"),
+    RamadanComingSoonModule("fasting", "متابعة الصيام والقضاء", "Fasting & Qada Tracker", "سجل أيام الصيام والأعذار", "Daily fasting log & make-up days"),
+    RamadanComingSoonModule("qiyam", "مرافق القيام والتهجد", "Qiyam & Tahajjud Companion", "تنبيه الثلث الأخير من الليل", "Last-third night prayer tracker"),
+    RamadanComingSoonModule("last10", "برنامج العشر الأواخر", "Last 10 Nights Mode", "تنظيم الاعتكاف والطاعات", "Focused worship checklist"),
+    RamadanComingSoonModule("qadr", "ليالي القدر الوترية", "Laylatul Qadr Nights", "تتبع الليالي الفردية وأدعيتها", "Odd-night reminders & authentic Dua"),
+    RamadanComingSoonModule("sadaqah", "تحدي صدقة رمضان", "Ramadan Sadaqah Streak", "متابعة الصدقة اليومية وإفطار صائم", "Daily charity & iftar feeding goals"),
+    RamadanComingSoonModule("challenges", "تحديات نوريكس الرمضانية", "Ramadan Family Challenges", "مسابقات قرآنية وإيمانية", "Daily faith & Quran family quests"),
+    RamadanComingSoonModule("daily_dua", "دعاء كل يوم في رمضان", "Daily Ramadan Dua", "بطاقة دعاء يومي قابلة للمشاركة", "Shareable daily supplication card")
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RamadanEventsScreen(
     preferences: UserPreferences,
     schedule: PrayerSchedule?,
+    cloudAiConfig: CloudAiConfig = CloudAiConfig(),
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -213,6 +250,7 @@ fun RamadanEventsScreen(
     val hijri = remember { IslamicEventsAndZakatCalculator.currentHijriSnapshot() }
     val events = remember { IslamicEventsAndZakatCalculator.buildUpcomingEvents() }
     val (suhoorEnd, iftarTime) = remember(schedule) { IslamicEventsAndZakatCalculator.getSuhoorAndIftarTimes(schedule) }
+    val ramadanEvent = remember(events) { events.firstOrNull { it.id == "ramadan" } }
 
     LazyColumn(
         modifier = Modifier
@@ -245,22 +283,158 @@ fun RamadanEventsScreen(
         }
 
         item {
-            GlassCard(containerColor = Color(0xFFFEF6E4), borderColor = Color(0xFFC59632)) {
+            GlassCard(
+                containerColor = ForestGreen,
+                borderColor = IslamicGold,
+                modifier = Modifier.testTag("ramadan_v7_hero_card")
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (preferences.visualEffectsEnabled) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_ramadan_mubarak_banner),
+                            contentDescription = if (isAr) "رمضان مبارك" else "Ramadan Mubarak",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(14.dp))
+                                .alpha(0.28f)
+                        )
+                    }
+                    Column(modifier = Modifier.padding(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isAr) "رمضان مبارك — تجربة V7" else "Ramadan Mubarak — V7 Preview",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = IslamicGold
+                            ) {
+                                Text(
+                                    text = if (isAr) "قريباً" else "COMING SOON",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0B1A13),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val countdownMsg = when {
+                            hijri.isRamadan -> if (isAr) "نحن الآن في شهر رمضان المبارك — تقبل الله طاعتكم" else "Blessed Ramadan is active now — May Allah accept your fasts"
+                            ramadanEvent != null -> if (isAr) "العد التنازلي التقريبي: متبقي ${ramadanEvent.daysRemaining} يوم على غرة رمضان" else "Approx. Hijri countdown: ${ramadanEvent.daysRemaining} days until 1 Ramadan"
+                            else -> ""
+                        }
+                        if (countdownMsg.isNotBlank()) {
+                            Text(
+                                text = countdownMsg,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFF3C65F)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                        val adminBanner = if (isAr) cloudAiConfig.ramadanBannerMessageAr else cloudAiConfig.ramadanBannerMessageEn
+                        Text(
+                            text = when {
+                                !cloudAiConfig.ramadanSectionEnabled -> if (isAr) {
+                                    "تنبيه: تم إيقاف عرض بطاقة رمضان الرئيسية مؤقتاً من لوحة الإدارة."
+                                } else {
+                                    "Notice: Home Ramadan spotlight is temporarily paused by Admin."
+                                }
+                                adminBanner.isNotBlank() -> adminBanner
+                                else -> if (isAr) {
+                                    "ستتوفر حزمة رمضان المتكاملة قريباً بإذن الله مع الإمساكية والختمة ومتابعة الصيام وليلة القدر."
+                                } else {
+                                    "The full interactive Ramadan suite is coming soon, including Smart Imsakiyah, Khatmah planner & Laylatul Qadr tools."
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD8F3DC)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f), borderColor = IslamicGold) {
                 Text(
                     text = if (isAr) "مواقيت السحور والإفطار اليوم" else "Today's Suhoor & Iftar Times",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF92400E)
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text(if (isAr) "نهاية السحور (الفجر)" else "Suhoor Ends (Fajr)", style = MaterialTheme.typography.labelSmall, color = Color(0xFF476582))
-                        Text(suhoorEnd, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF0A1E36))
+                        Text(if (isAr) "نهاية السحور (الفجر)" else "Suhoor Ends (Fajr)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(suhoorEnd, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(if (isAr) "موعد الإفطار (المغرب)" else "Iftar Time (Maghrib)", style = MaterialTheme.typography.labelSmall, color = Color(0xFF476582))
-                        Text(iftarTime, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF0A1E36))
+                        Text(if (isAr) "موعد الإفطار (المغرب)" else "Iftar Time (Maghrib)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(iftarTime, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(modifier = Modifier.testTag("ramadan_coming_soon_modules")) {
+                Text(
+                    text = if (isAr) "وحدات رمضان القادمة (قريباً)" else "Upcoming Ramadan Modules (Coming Soon)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ramadanComingSoonModules.forEach { mod ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isAr) mod.titleAr else mod.titleEn,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isAr) mod.descAr else mod.descEn,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = IslamicGold.copy(alpha = 0.22f)
+                                ) {
+                                    Text(
+                                        text = if (isAr) "قريباً" else "Soon",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -110,6 +110,7 @@ fun QuranMemorizationScreen(
     onOpenAiCoachScreen: (() -> Unit)? = null,
     onOpenExamsScreen: (() -> Unit)? = null,
     onOpenMistakeHistoryScreen: (() -> Unit)? = null,
+    onMarkRevisionReviewed: (Int) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -205,6 +206,15 @@ fun QuranMemorizationScreen(
                 onSelectSurah = onSelectSurah,
                 onSetAyahRange = onSetAyahRange,
                 onSetDifficulty = onSetDifficulty
+            )
+        }
+
+        item {
+            SmartRevisionQueueCard(
+                isAr = isAr,
+                memoProgress = memoProgress,
+                onSelectSurah = onSelectSurah,
+                onMarkRevisionReviewed = onMarkRevisionReviewed
             )
         }
 
@@ -1024,3 +1034,120 @@ private fun VoiceRecitationPracticeCard(
         }
     }
 }
+
+@Composable
+private fun SmartRevisionQueueCard(
+    isAr: Boolean,
+    memoProgress: MemorizationProgressState,
+    onSelectSurah: (Int) -> Unit,
+    onMarkRevisionReviewed: (Int) -> Unit
+) {
+    val nowMillis = remember { System.currentTimeMillis() }
+    val activeQueue = remember(memoProgress.revisionQueue) {
+        if (memoProgress.revisionQueue.isNotEmpty()) {
+            memoProgress.revisionQueue
+        } else {
+            listOf(
+                com.example.data.repository.SmartRevisionEntry(1, "سورة الفاتحة", "Al-Fatihah", 1, 7, 1, 0, 0L),
+                com.example.data.repository.SmartRevisionEntry(112, "سورة الإخلاص", "Al-Ikhlas", 1, 4, 1, 0, 0L),
+                com.example.data.repository.SmartRevisionEntry(113, "سورة الفلق", "Al-Falaq", 1, 5, 1, 0, 0L),
+                com.example.data.repository.SmartRevisionEntry(114, "سورة الناس", "An-Nas", 1, 6, 1, 0, 0L)
+            )
+        }
+    }
+    val dueCount = remember(activeQueue, nowMillis) { activeQueue.count { it.isDue(nowMillis) } }
+
+    GlassCard(modifier = Modifier.testTag("smart_revision_queue_card")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isAr) "طابور المراجعة الذكية المتباعدة" else "Smart Spaced Revision Queue",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = if (isAr) {
+                        "$dueCount مستحق للمراجعة الآن • يتضاعف الفاصل تلقائياً عند التثبيت"
+                    } else {
+                        "$dueCount due for review • intervals scale from 1d to 30d"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = if (isAr) "${activeQueue.size} سور" else "${activeQueue.size} tracked",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            activeQueue.take(4).forEach { entry ->
+                val due = entry.isDue(nowMillis)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (due) {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isAr) entry.surahNameAr else entry.surahNameEn,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAr) {
+                                    "الآيات ${entry.startAyah}–${entry.endAyah} • مراجعات: ${entry.reviewCount} • فاصل: ${entry.intervalDays} ي"
+                                } else {
+                                    "Ayah ${entry.startAyah}–${entry.endAyah} • Reviews: ${entry.reviewCount} • Every ${entry.intervalDays}d"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (due) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { onSelectSurah(entry.surahNumber) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(if (isAr) "تدريب" else "Practice", style = MaterialTheme.typography.labelSmall)
+                            }
+                            Button(
+                                onClick = { onMarkRevisionReviewed(entry.surahNumber) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("mark_revision_${entry.surahNumber}")
+                            ) {
+                                Text(if (isAr) "تمت المراجعة" else "Reviewed", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

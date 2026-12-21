@@ -30,7 +30,7 @@ object FajrAlarmCalculator {
             methodId = preferences.calculationMethodId,
             asrSchoolId = preferences.asrSchoolId,
             calendar = todayCal,
-            dstOffsetHours = preferences.dstOffsetHours
+            dstOffsetHours = 0
         )
         val todayFajr = todaySchedule.entries.firstOrNull { it.prayer == PrayerName.FAJR } ?: return null
 
@@ -85,7 +85,7 @@ object FajrAlarmCalculator {
                     methodId = preferences.calculationMethodId,
                     asrSchoolId = preferences.asrSchoolId,
                     calendar = dayCal,
-                    dstOffsetHours = preferences.dstOffsetHours
+                    dstOffsetHours = 0
                 )
             }
             val dayFajrEntry = daySchedule.entries.firstOrNull { it.prayer == PrayerName.FAJR } ?: continue

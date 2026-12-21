@@ -76,11 +76,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.cloud.CloudSyncStatus
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
+import com.example.data.model.ArabicFontChoice
 import com.example.data.model.AsrSchool
 import com.example.data.model.CityPreset
 import com.example.data.model.OfflineStorageSummary
 import com.example.data.model.PrayerName
+import com.example.data.model.ReadingPalette
 import com.example.data.model.UserPreferences
 import com.example.data.repository.IslamicContentProvider
 import com.example.ui.components.GlassCard
@@ -104,6 +108,18 @@ fun SettingsScreen(
     locationStatusMessage: String?,
     onSetLanguage: (AppLanguage) -> Unit,
     onSetDarkTheme: (Boolean) -> Unit,
+    onSetThemeMode: (AppThemeMode) -> Unit = {},
+    onSelectReadingPalette: (ReadingPalette) -> Unit = {},
+    onSelectArabicFont: (ArabicFontChoice) -> Unit = {},
+    onSetFontScale: (Float) -> Unit = {},
+    onSetHighContrast: (Boolean) -> Unit = {},
+    onSetReduceMotion: (Boolean) -> Unit = {},
+    onSetLargeButtons: (Boolean) -> Unit = {},
+    onSetVisualEffects: (Boolean) -> Unit = {},
+    onSetEasyMode: (Boolean) -> Unit = {},
+    onSetChildMode: (Boolean) -> Unit = {},
+    cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.LOCAL_ONLY,
+    onSyncCloudNow: () -> Unit = {},
     onSelectMethod: (Int) -> Unit,
     onSelectAsrSchool: (Int) -> Unit,
     onRequestGpsLocation: () -> Unit,
@@ -235,9 +251,9 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (preferences.darkTheme) {
-                                    if (isAr) "داكن مريح للعين" else "Dark Sky mode active"
+                                    if (isAr) "الوضع الليلي الأخضر العميق" else "Deep Emerald Dark mode active"
                                 } else {
-                                    if (isAr) "سماوي فاتح مضيء" else "Light Sky Blue mode active"
+                                    if (isAr) "الوضع الفاتح الأخضر والكريمي" else "Green & Cream Light mode active"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,6 +266,111 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("settings_dark_theme_switch")
                     )
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (isAr) "وضع السمة (فاتح / داكن / تلقائي)" else "Theme Mode (Light / Dark / Auto)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppThemeMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            AppThemeMode.LIGHT -> if (isAr) "فاتح" else "Light"
+                            AppThemeMode.DARK -> if (isAr) "داكن" else "Dark"
+                            AppThemeMode.AUTO -> if (isAr) "تلقائي" else "Auto"
+                        }
+                        FilterChip(
+                            selected = preferences.themeMode == mode,
+                            onClick = { onSetThemeMode(mode) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("settings_theme_${mode.code}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (isAr) "ألوان راحة العين" else "Eye-Comfort Palette",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReadingPalette.entries.forEach { palette ->
+                        FilterChip(
+                            selected = preferences.readingPalette == palette,
+                            onClick = { onSelectReadingPalette(palette) },
+                            label = { Text(if (isAr) palette.labelAr else palette.labelEn) },
+                            modifier = Modifier.testTag("settings_palette_${palette.code}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (isAr) "الخط العربي" else "Arabic Font Family",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArabicFontChoice.entries.forEach { fontChoice ->
+                        FilterChip(
+                            selected = preferences.arabicFontChoice == fontChoice,
+                            onClick = { onSelectArabicFont(fontChoice) },
+                            label = { Text(if (isAr) fontChoice.labelAr else fontChoice.labelEn) },
+                            modifier = Modifier.testTag("settings_font_${fontChoice.code}")
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = if (isAr) {
+                        "حجم الخط العام: ${(preferences.fontScaleMultiplier * 100).roundToInt()}%"
+                    } else {
+                        "App Font Scale: ${(preferences.fontScaleMultiplier * 100).roundToInt()}%"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Slider(
+                    value = preferences.fontScaleMultiplier,
+                    onValueChange = onSetFontScale,
+                    valueRange = 0.85f..1.45f,
+                    modifier = Modifier.testTag("settings_font_scale_slider")
+                )
+
+                SettingsSwitchRow(
+                    title = if (isAr) "تباين عالٍ لوضوح النصوص" else "High Contrast Mode",
+                    subtitle = if (isAr) "تعزيز وضوح الحواف والنصوص للقراءة المريحة" else "Sharper borders & legible text contrast",
+                    checked = preferences.highContrastEnabled,
+                    onCheckedChange = onSetHighContrast,
+                    switchTag = "settings_high_contrast_switch"
+                )
+                SettingsSwitchRow(
+                    title = if (isAr) "تقليل الحركات والانتقالات" else "Reduce Motion",
+                    subtitle = if (isAr) "إيقاف حركات الانتقال السريعة" else "Minimize screen transition animations",
+                    checked = preferences.reduceMotionEnabled,
+                    onCheckedChange = onSetReduceMotion,
+                    switchTag = "settings_reduce_motion_switch"
+                )
+                SettingsSwitchRow(
+                    title = if (isAr) "أزرار ونصوص كبيرة" else "Large Buttons & Labels",
+                    subtitle = if (isAr) "تكبير مقاس الأزرار لسهولة الاستخدام" else "Enlarged controls for effortless tapping",
+                    checked = preferences.largeButtonsEnabled,
+                    onCheckedChange = onSetLargeButtons,
+                    switchTag = "settings_large_buttons_switch"
+                )
+                SettingsSwitchRow(
+                    title = if (isAr) "الزخارف الهندسية الإسلامية" else "Geometric Visual Effects",
+                    subtitle = if (isAr) "عرض النقوش الخفيفة في الخلفية" else "Subtle Islamic geometric canvas overlay",
+                    checked = preferences.visualEffectsEnabled,
+                    onCheckedChange = onSetVisualEffects,
+                    switchTag = "settings_visual_effects_switch"
+                )
             }
         }
 
@@ -864,7 +985,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (isAr) "جديد v6.2" else "What's New v6.2")
+                        Text(if (isAr) "جديد v7.0" else "What's New v7.0")
                     }
                     OutlinedButton(
                         onClick = onOpenApkDownload,
@@ -1064,7 +1185,66 @@ fun SettingsScreen(
             }
         }
 
-        // 14. Admin Control Panel V4 (visible strictly to server-verified admin)
+        // 14. V7 Modes & Cloud Sync (after index 13 to keep earlier test indices intact)
+        item {
+            GlassCard(modifier = Modifier.testTag("settings_v7_modes_card")) {
+                SettingsSectionHeader(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = if (isAr) "أوضاع نوريكس V7 والمزامنة" else "Noorix V7 UX Modes & Cloud Sync"
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsSwitchRow(
+                    title = if (isAr) "الوضع السهل (Easy Mode)" else "Easy Mode (Seniors & Simplicity)",
+                    subtitle = if (isAr) "واجهة رئيسية مبسطة بأزرار كبيرة" else "Simplified Home dashboard with large buttons",
+                    checked = preferences.easyModeEnabled,
+                    onCheckedChange = onSetEasyMode,
+                    switchTag = "settings_easy_mode_switch"
+                )
+                SettingsSwitchRow(
+                    title = if (isAr) "وضع الأطفال الآمن (Child Mode)" else "Child Mode (Family Safe)",
+                    subtitle = if (isAr) "تبسيط المحتوى وقفل المجتمع العام" else "Kid-friendly learning and gated community posting",
+                    checked = preferences.childModeEnabled,
+                    onCheckedChange = onSetChildMode,
+                    switchTag = "settings_child_mode_switch"
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                val syncStatusText = when (cloudSyncStatus) {
+                    CloudSyncStatus.LOCAL_ONLY -> if (isAr) "حفظ محلي فقط" else "Local Only"
+                    CloudSyncStatus.OFFLINE -> if (isAr) "غير متصل بالإنترنت" else "Offline"
+                    CloudSyncStatus.SYNCING -> if (isAr) "جاري المزامنة..." else "Syncing..."
+                    CloudSyncStatus.SYNCED -> if (isAr) "تمت المزامنة بنجاح" else "Synced to Cloud"
+                    CloudSyncStatus.ERROR -> if (isAr) "تعذرت المزامنة مؤقتاً" else "Sync Error"
+                }
+                Text(
+                    text = if (isAr) {
+                        "حالة المزامنة السحابية: $syncStatusText"
+                    } else {
+                        "Cloud Sync Status: $syncStatusText"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onSyncCloudNow,
+                    enabled = isSignedIn,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_sync_cloud_now_btn")
+                ) {
+                    Text(
+                        if (isSignedIn) {
+                            if (isAr) "مزامنة البيانات السحابية الآن" else "Sync Cloud Data Now"
+                        } else {
+                            if (isAr) "سجّل بحساب Google لتفعيل المزامنة" else "Sign in with Google to Sync"
+                        }
+                    )
+                }
+            }
+        }
+
+        // 15. Admin Control Panel V7 (visible strictly to server-verified admin)
         if (isAdminVerified) {
             item {
                 GlassCard(
@@ -1087,12 +1267,12 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = if (isAr) "لوحة تحكم المسؤولين V4" else "Admin Control Panel V4",
+                                    text = if (isAr) "لوحة تحكم المسؤولين V7" else "Admin Control Panel V7",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (isAr) "إدارة المستخدمين، الذكاء الاصطناعي، البلاغات، والإصدارات" else "Users, AI config, moderation, releases & audit logs",
+                                    text = if (isAr) "إدارة المستخدمين، الذكاء الاصطناعي، رمضان، والإصدارات" else "Users, AI config, Ramadan toggle, moderation & releases",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )

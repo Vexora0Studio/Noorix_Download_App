@@ -365,3 +365,83 @@ test("Admin config, releases, content reports, and immutable audit logs enforce 
   await assertSucceeds(adminDb.collection("audit_logs").get());
   await assertFails(adminDb.collection("audit_logs").doc("log_1").delete());
 });
+
+test("Noorix V7: v7_state, ai_conversations owner isolation, and gemini-4-hydrogen / Ramadan admin flags", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: ADMIN_EMAIL,
+    email_verified: true,
+  }).firestore();
+  const ts = pastDate(5000);
+
+  // Valid v7_state write & update by owner succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("v7_state").doc("quran_progress").set({
+      userId: ALICE_UID,
+      payloadJson: '{"lastSurah":2,"khatmahPct":15}',
+      version: 7,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("v7_state").doc("quran_progress").update({
+      payloadJson: '{"lastSurah":3,"khatmahPct":20}',
+      version: 7,
+      updatedAt: pastDate(1000),
+    })
+  );
+
+  // Arbitrary stateId rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("v7_state").doc("unknown_slice").set({
+      userId: ALICE_UID,
+      payloadJson: "{}",
+      version: 7,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Cross-user read/write on v7_state rejected
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("v7_state").doc("quran_progress").get());
+
+  // AI conversations owner CRUD
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("ai_conversations").doc("conv_1").set({
+      userId: ALICE_UID,
+      title: "Tafsir Ayah al-Kursi",
+      messagesJson: '[{"role":"USER","text":"Explain 2:255"}]',
+      isFavorite: true,
+      modelUsed: "gemini-4-hydrogen",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("ai_conversations").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("ai_conversations").get());
+
+  // Admin can configure gemini-4-hydrogen and Ramadan banner/toggle
+  await assertSucceeds(
+    adminDb.collection("app_config").doc("ai_settings").set({
+      defaultModel: "gemini-4-hydrogen",
+      maxRequestsPerMinute: 12,
+      communityEnabled: true,
+      maintenanceMode: false,
+      ramadanSectionEnabled: true,
+      ramadanBannerMessageAr: "رمضان يجمعنا على الخير قريباً",
+      ramadanBannerMessageEn: "Ramadan Mubarak experience coming soon",
+      updatedBy: ADMIN_UID,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("app_config").doc("ai_settings").update({
+      ramadanSectionEnabled: false,
+      updatedAt: pastDate(500),
+    })
+  );
+});
+

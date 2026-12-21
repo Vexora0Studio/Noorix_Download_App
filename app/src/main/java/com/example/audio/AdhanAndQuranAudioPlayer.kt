@@ -3,10 +3,19 @@ package com.example.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
+import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.io.File
 
 private const val TAG = "NoorixAudioPlayer"
@@ -26,6 +35,9 @@ data class AudioPlaybackState(
     val isRepeatEnabled: Boolean = false,
     val volume: Float = 0.85f,
     val isMuted: Boolean = false,
+    val currentPositionMs: Int = 0,
+    val durationMs: Int = 0,
+    val playbackSpeed: Float = 1.0f,
     val errorMessage: String? = null
 )
 
@@ -34,11 +46,16 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
     private val _state = MutableStateFlow(AudioPlaybackState())
     val state: StateFlow<AudioPlaybackState> = _state.asStateFlow()
 
+    private val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var positionJob: Job? = null
+
     private var mediaPlayer: MediaPlayer? = null
+    private var playbackGeneration: Long = 0L
     private var onTrackCompleted: (() -> Unit)? = null
     private var audioFocusController: AudioFocusController? = null
     private var currentVolume: Float = 0.85f
     private var currentMuted: Boolean = false
+    private var currentSpeed: Float = 1.0f
 
     init {
         AdhanAudioCoordinator.registerForegroundStopper {
@@ -55,45 +72,98 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
         isMuted: Boolean = _state.value.isMuted,
         repeat: Boolean = _state.value.isRepeatEnabled,
         localFile: File? = null,
+        fallbackUrls: List<String> = emptyList(),
+        errorMessageOverride: String? = null,
+        onPrepared: (() -> Unit)? = null,
         onCompleted: (() -> Unit)? = null
     ) {
         // Ensure background Adhan FGS stops cleanly before foreground Quran or voice preview plays
         AdhanAudioCoordinator.onForegroundPlaybackStarting(appContext)
 
+        val generation = ++playbackGeneration
         val useLocal = localFile != null && localFile.exists() && localFile.length() > 10_000L
-        val resolvedFallback = when {
-            useLocal -> url
-            kind == AudioSourceKind.ADHAN && appContext != null -> {
-                // Guaranteed built-in chime fallback if streaming fails offline
-                OfflineChimeAudioProvider.ensureShortChimeFile(appContext).absolutePath
+        val adhanChimeFallback = if (!useLocal && kind == AudioSourceKind.ADHAN && appContext != null) {
+            // Guaranteed built-in chime fallback if streaming fails offline
+            OfflineChimeAudioProvider.ensureShortChimeFile(appContext).absolutePath
+        } else {
+            null
+        }
+
+        val candidates = buildList {
+            if (useLocal) {
+                add(localFile!!.absolutePath)
             }
-            else -> null
+            if (url.isNotBlank()) {
+                add(url)
+            }
+            addAll(fallbackUrls.filter { it.isNotBlank() })
+            if (!adhanChimeFallback.isNullOrBlank()) {
+                add(adhanChimeFallback)
+            }
+        }.distinct()
+
+        val primarySource = candidates.firstOrNull()
+        if (primarySource == null) {
+            showError(
+                kind = kind,
+                title = title,
+                subtitle = subtitle,
+                message = errorMessageOverride ?: "Audio playback unavailable."
+            )
+            return
         }
 
         startMediaPlayer(
-            dataSource = if (useLocal) localFile!!.absolutePath else url,
-            fallbackUrl = resolvedFallback,
+            dataSource = primarySource,
+            fallbackQueue = candidates.drop(1),
             kind = kind,
             title = title,
             subtitle = subtitle,
             volume = volume,
             isMuted = isMuted,
             repeat = repeat,
+            errorMessageOverride = errorMessageOverride,
+            generation = generation,
+            onPrepared = onPrepared,
             onCompleted = onCompleted
+        )
+    }
+
+    fun showError(
+        kind: AudioSourceKind,
+        title: String,
+        subtitle: String,
+        message: String
+    ) {
+        playbackGeneration++
+        stopAudioInternal()
+        _state.value = _state.value.copy(
+            kind = kind,
+            title = title,
+            subtitle = subtitle,
+            isPreparing = false,
+            isPlaying = false,
+            currentPositionMs = 0,
+            durationMs = 0,
+            errorMessage = message
         )
     }
 
     private fun startMediaPlayer(
         dataSource: String,
-        fallbackUrl: String?,
+        fallbackQueue: List<String>,
         kind: AudioSourceKind,
         title: String,
         subtitle: String,
         volume: Float,
         isMuted: Boolean,
         repeat: Boolean,
+        errorMessageOverride: String?,
+        generation: Long,
+        onPrepared: (() -> Unit)?,
         onCompleted: (() -> Unit)?
     ) {
+        if (generation != playbackGeneration) return
         releasePlayer()
         onTrackCompleted = onCompleted
         currentVolume = volume.coerceIn(0f, 1f)
@@ -142,6 +212,9 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
             isRepeatEnabled = repeat,
             volume = currentVolume,
             isMuted = isMuted,
+            currentPositionMs = 0,
+            durationMs = 0,
+            playbackSpeed = currentSpeed,
             errorMessage = null
         )
 
@@ -165,45 +238,64 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
                 isLooping = repeat
 
                 setOnPreparedListener { mp ->
+                    if (generation != playbackGeneration) return@setOnPreparedListener
+                    applyPlaybackSpeedSafely(mp, currentSpeed)
                     mp.start()
+                    val dur = try { mp.duration.coerceAtLeast(0) } catch (_: Exception) { 0 }
                     _state.value = _state.value.copy(
                         isPreparing = false,
                         isPlaying = true,
+                        currentPositionMs = 0,
+                        durationMs = dur,
+                        playbackSpeed = currentSpeed,
                         errorMessage = null
                     )
+                    startPositionTicker()
+                    onPrepared?.invoke()
                 }
 
                 setOnCompletionListener {
+                    if (generation != playbackGeneration) return@setOnCompletionListener
                     if (!_state.value.isRepeatEnabled) {
+                        positionJob?.cancel()
                         audioFocusController?.abandonFocus()
                         _state.value = _state.value.copy(
                             isPreparing = false,
-                            isPlaying = false
+                            isPlaying = false,
+                            currentPositionMs = _state.value.durationMs
                         )
                         onTrackCompleted?.invoke()
                     }
                 }
 
                 setOnErrorListener { _, what, extra ->
+                    if (generation != playbackGeneration) return@setOnErrorListener true
                     Log.e(TAG, "MediaPlayer error what=$what extra=$extra for $dataSource")
-                    if (!fallbackUrl.isNullOrBlank() && fallbackUrl != dataSource) {
-                        Log.i(TAG, "Retrying with fallback source: $fallbackUrl")
+                    val nextSource = fallbackQueue.firstOrNull { it.isNotBlank() && it != dataSource }
+                    if (nextSource != null) {
+                        val nextIndex = fallbackQueue.indexOf(nextSource)
+                        val remaining = fallbackQueue.drop(nextIndex + 1)
+                        Log.i(TAG, "Retrying with fallback source: $nextSource")
                         startMediaPlayer(
-                            dataSource = fallbackUrl,
-                            fallbackUrl = null,
+                            dataSource = nextSource,
+                            fallbackQueue = remaining,
                             kind = kind,
                             title = title,
                             subtitle = subtitle,
                             volume = currentVolume,
                             isMuted = isMuted,
                             repeat = repeat,
+                            errorMessageOverride = errorMessageOverride,
+                            generation = generation,
+                            onPrepared = onPrepared,
                             onCompleted = onCompleted
                         )
                     } else {
                         _state.value = _state.value.copy(
                             isPreparing = false,
                             isPlaying = false,
-                            errorMessage = "تعذر تشغيل الصوت. يرجى التحقق من الاتصال بالإنترنت أو إعادة تحميل ملف الأذان."
+                            errorMessage = errorMessageOverride
+                                ?: "تعذر تشغيل الصوت. يرجى التحقق من الاتصال بالإنترنت أو إعادة تحميل ملف الصوت."
                         )
                         stopAudioInternal()
                     }
@@ -214,24 +306,32 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
             }
             mediaPlayer = player
         } catch (e: Exception) {
+            if (generation != playbackGeneration) return
             Log.e(TAG, "Failed to initialize MediaPlayer", e)
-            if (!fallbackUrl.isNullOrBlank() && fallbackUrl != dataSource) {
+            val nextSource = fallbackQueue.firstOrNull { it.isNotBlank() && it != dataSource }
+            if (nextSource != null) {
+                val nextIndex = fallbackQueue.indexOf(nextSource)
+                val remaining = fallbackQueue.drop(nextIndex + 1)
+                Log.i(TAG, "Retrying after init failure with fallback source: $nextSource")
                 startMediaPlayer(
-                    dataSource = fallbackUrl,
-                    fallbackUrl = null,
+                    dataSource = nextSource,
+                    fallbackQueue = remaining,
                     kind = kind,
                     title = title,
                     subtitle = subtitle,
                     volume = currentVolume,
                     isMuted = isMuted,
                     repeat = repeat,
+                    errorMessageOverride = errorMessageOverride,
+                    generation = generation,
+                    onPrepared = onPrepared,
                     onCompleted = onCompleted
                 )
             } else {
                 _state.value = _state.value.copy(
                     isPreparing = false,
                     isPlaying = false,
-                    errorMessage = e.localizedMessage ?: "Audio playback failed."
+                    errorMessage = errorMessageOverride ?: e.localizedMessage ?: "Audio playback failed."
                 )
                 stopAudioInternal()
             }
@@ -243,15 +343,38 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
         try {
             if (player.isPlaying) {
                 player.pause()
+                positionJob?.cancel()
                 _state.value = _state.value.copy(isPlaying = false)
             } else {
                 audioFocusController?.requestTransientFocus()
+                applyPlaybackSpeedSafely(player, currentSpeed)
                 player.start()
                 _state.value = _state.value.copy(isPlaying = true)
+                startPositionTicker()
             }
         } catch (e: Exception) {
             Log.e(TAG, "togglePlayPause failed", e)
         }
+    }
+
+    fun seekTo(positionMs: Int) {
+        val player = mediaPlayer ?: return
+        try {
+            val dur = try { player.duration.coerceAtLeast(0) } catch (_: Exception) { _state.value.durationMs }
+            val clamped = positionMs.coerceIn(0, dur.coerceAtLeast(0))
+            player.seekTo(clamped)
+            _state.value = _state.value.copy(currentPositionMs = clamped, durationMs = dur)
+        } catch (e: Exception) {
+            Log.w(TAG, "seekTo failed", e)
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.75f, 1.5f)
+        currentSpeed = clamped
+        _state.value = _state.value.copy(playbackSpeed = clamped)
+        val player = mediaPlayer ?: return
+        applyPlaybackSpeedSafely(player, clamped)
     }
 
     fun setRepeat(enabled: Boolean) {
@@ -275,6 +398,7 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
     }
 
     fun stop() {
+        playbackGeneration++
         stopAudioInternal()
         _state.value = _state.value.copy(
             kind = AudioSourceKind.NONE,
@@ -282,6 +406,8 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
             subtitle = "",
             isPreparing = false,
             isPlaying = false,
+            currentPositionMs = 0,
+            durationMs = 0,
             errorMessage = null
         )
     }
@@ -290,21 +416,76 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
         _state.value = _state.value.copy(errorMessage = null)
     }
 
+    private fun startPositionTicker() {
+        positionJob?.cancel()
+        positionJob = playerScope.launch {
+            while (isActive) {
+                val mp = mediaPlayer
+                if (mp == null) break
+                try {
+                    if (mp.isPlaying) {
+                        val pos = mp.currentPosition.coerceAtLeast(0)
+                        val dur = mp.duration.coerceAtLeast(0)
+                        _state.value = _state.value.copy(
+                            currentPositionMs = pos,
+                            durationMs = dur
+                        )
+                    } else {
+                        break
+                    }
+                } catch (_: Exception) {
+                    break
+                }
+                delay(250L)
+            }
+        }
+    }
+
+    private fun applyPlaybackSpeedSafely(mp: MediaPlayer, speed: Float) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                val wasPlaying = mp.isPlaying
+                val params = (try { mp.playbackParams } catch (_: Exception) { PlaybackParams() })
+                    .setSpeed(speed)
+                mp.playbackParams = params
+                if (!wasPlaying && mp.isPlaying) {
+                    mp.pause()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Playback speed $speed unsupported on this stream/device", e)
+            }
+        }
+    }
+
     private fun stopAudioInternal() {
+        positionJob?.cancel()
+        positionJob = null
         releasePlayer()
         audioFocusController?.abandonFocus()
         audioFocusController = null
     }
 
     private fun releasePlayer() {
-        try {
-            mediaPlayer?.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
+        positionJob?.cancel()
+        positionJob = null
+        val oldPlayer = mediaPlayer
         mediaPlayer = null
+        if (oldPlayer != null) {
+            try {
+                oldPlayer.setOnPreparedListener(null)
+                oldPlayer.setOnCompletionListener(null)
+                oldPlayer.setOnErrorListener(null)
+            } catch (_: Exception) {
+            }
+            try {
+                oldPlayer.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                oldPlayer.release()
+            } catch (_: Exception) {
+            }
+        }
     }
 }
+

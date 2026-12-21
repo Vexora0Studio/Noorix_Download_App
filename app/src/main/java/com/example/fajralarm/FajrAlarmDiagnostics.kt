@@ -54,7 +54,7 @@ object FajrAlarmDiagnostics {
                 locationLabel = preferences.customLocationLabel,
                 methodId = preferences.calculationMethodId,
                 asrSchoolId = preferences.asrSchoolId,
-                dstOffsetHours = preferences.dstOffsetHours
+                dstOffsetHours = 0
             )
         }.getOrNull()
         val fajrEntry = computedSchedule?.entries?.firstOrNull { it.prayer == PrayerName.FAJR }

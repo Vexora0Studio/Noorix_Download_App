@@ -181,7 +181,7 @@ class FajrAlarmScheduler(context: Context) {
                     locationLabel = it.customLocationLabel,
                     methodId = it.calculationMethodId,
                     asrSchoolId = it.asrSchoolId,
-                    dstOffsetHours = it.dstOffsetHours
+                    dstOffsetHours = 0
                 ).entries.firstOrNull { e -> e.prayer == PrayerName.FAJR }?.timeFormatted
             } ?: "--:--"
 
@@ -219,7 +219,7 @@ class FajrAlarmScheduler(context: Context) {
             locationLabel = preferences.customLocationLabel,
             methodId = preferences.calculationMethodId,
             asrSchoolId = preferences.asrSchoolId,
-            dstOffsetHours = preferences.dstOffsetHours
+            dstOffsetHours = 0
         )
         val fajr = schedule.entries.firstOrNull { it.prayer == PrayerName.FAJR }
         val testKey = "test#${profile.id}#${System.currentTimeMillis()}"

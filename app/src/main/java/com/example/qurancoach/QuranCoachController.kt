@@ -201,6 +201,27 @@ class QuranCoachController(
         }
     }
 
+    fun syncCoachWithLoadedSurah(
+        detail: SurahDetail,
+        startAyah: Int = 1,
+        endAyah: Int = detail.ayahs.size
+    ) {
+        if (surahPool.none { it.summary.number == detail.summary.number }) {
+            surahPool = (surahPool + detail).sortedBy { it.summary.number }
+        }
+        val maxAyah = detail.ayahs.size.coerceAtLeast(1)
+        val safeStart = startAyah.coerceIn(1, maxAyah)
+        val safeEnd = endAyah.coerceIn(safeStart, maxAyah)
+        val cur = _liveUiState.value
+        val sameRange = cur.activeSurah.summary.number == detail.summary.number &&
+            cur.startAyah == safeStart &&
+            cur.endAyah == safeEnd &&
+            cur.tokens.isNotEmpty()
+        if (!sameRange && !speechController.state.value.isListening) {
+            initializeCoachTokens(detail, safeStart, safeEnd)
+        }
+    }
+
     fun setCoachAyahRange(startAyah: Int, endAyah: Int) {
         val cur = _liveUiState.value
         val maxAyah = cur.activeSurah.ayahs.size.coerceAtLeast(1)

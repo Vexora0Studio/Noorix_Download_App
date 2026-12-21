@@ -45,6 +45,22 @@ object OfflinePrayerCalculator {
         }
     }
 
+    fun resolveTimeZone(timezoneId: String): TimeZone {
+        val trimmed = timezoneId.trim()
+        if (trimmed.isEmpty()) return TimeZone.getDefault()
+        val tz = TimeZone.getTimeZone(trimmed)
+        return if (tz.id.equals("GMT", ignoreCase = true) &&
+            !trimmed.equals("GMT", ignoreCase = true) &&
+            !trimmed.equals("UTC", ignoreCase = true) &&
+            !trimmed.equals("Etc/UTC", ignoreCase = true) &&
+            !trimmed.equals("Etc/GMT", ignoreCase = true)
+        ) {
+            TimeZone.getDefault()
+        } else {
+            tz
+        }
+    }
+
     fun calculateSchedule(
         latitude: Double,
         longitude: Double,
@@ -52,14 +68,23 @@ object OfflinePrayerCalculator {
         methodId: Int,
         asrSchoolId: Int,
         calendar: Calendar = Calendar.getInstance(),
-        dstOffsetHours: Int = 0
+        dstOffsetHours: Int = 0,
+        timezone: String = ""
     ): PrayerSchedule {
-        val year = calendar.get(Calendar.YEAR)
-        val month = calendar.get(Calendar.MONTH) + 1
-        val day = calendar.get(Calendar.DAY_OF_MONTH)
+        val resolvedTimeZone = if (timezone.isNotBlank()) {
+            resolveTimeZone(timezone)
+        } else {
+            calendar.timeZone
+        }
+        val workingCal = Calendar.getInstance(resolvedTimeZone).apply {
+            timeInMillis = calendar.timeInMillis
+        }
+        val year = workingCal.get(Calendar.YEAR)
+        val month = workingCal.get(Calendar.MONTH) + 1
+        val day = workingCal.get(Calendar.DAY_OF_MONTH)
 
         val timeZoneOffsetHours =
-            calendar.timeZone.getOffset(calendar.timeInMillis) / 3_600_000.0
+            resolvedTimeZone.getOffset(workingCal.timeInMillis) / 3_600_000.0
 
         val jd = julianDate(year, month, day) - longitude / (15.0 * 24.0)
         val params = paramsForMethod(methodId)
@@ -96,11 +121,14 @@ object OfflinePrayerCalculator {
             PrayerName.ISHA to isha
         )
 
+        val timeFmt = SimpleDateFormat("h:mm a", Locale.ENGLISH).apply {
+            timeZone = resolvedTimeZone
+        }
         val entries = hoursMap.map { (prayer, fractionalHour) ->
             val shiftedHour = fixHour(fractionalHour + clampedDst)
             val (h, m) = toHourMinute(shiftedHour)
             val time24 = String.format(Locale.US, "%02d:%02d", h, m)
-            val entryCal = (calendar.clone() as Calendar).apply {
+            val entryCal = (workingCal.clone() as Calendar).apply {
                 set(Calendar.HOUR_OF_DAY, h)
                 set(Calendar.MINUTE, m)
                 set(Calendar.SECOND, 0)
@@ -109,13 +137,15 @@ object OfflinePrayerCalculator {
             PrayerTimeEntry(
                 prayer = prayer,
                 time24 = time24,
-                timeFormatted = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(entryCal.time),
+                timeFormatted = timeFmt.format(entryCal.time),
                 epochMillisToday = entryCal.timeInMillis
             )
         }
 
-        val gregorianDate = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(calendar.time)
-        val (hijriEn, hijriAr) = formatHijriDate(calendar)
+        val gregorianDate = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).apply {
+            timeZone = resolvedTimeZone
+        }.format(workingCal.time)
+        val (hijriEn, hijriAr) = formatHijriDate(workingCal)
 
         return PrayerSchedule(
             locationLabel = locationLabel,
@@ -127,7 +157,8 @@ object OfflinePrayerCalculator {
             hijriDateAr = hijriAr,
             entries = entries,
             isFromCache = false,
-            isCalculatedOffline = true
+            isCalculatedOffline = true,
+            timezone = if (timezone.isNotBlank()) resolvedTimeZone.id else ""
         )
     }
 
@@ -138,9 +169,16 @@ object OfflinePrayerCalculator {
         methodId: Int,
         asrSchoolId: Int,
         dstOffsetHours: Int = 0,
-        baseCalendar: Calendar = Calendar.getInstance()
+        baseCalendar: Calendar = Calendar.getInstance(),
+        timezone: String = ""
     ): PrayerSchedule {
-        val tomorrow = (baseCalendar.clone() as Calendar).apply {
+        val resolvedTimeZone = if (timezone.isNotBlank()) {
+            resolveTimeZone(timezone)
+        } else {
+            baseCalendar.timeZone
+        }
+        val tomorrow = Calendar.getInstance(resolvedTimeZone).apply {
+            timeInMillis = baseCalendar.timeInMillis
             add(Calendar.DAY_OF_YEAR, 1)
         }
         return calculateSchedule(
@@ -150,7 +188,8 @@ object OfflinePrayerCalculator {
             methodId = methodId,
             asrSchoolId = asrSchoolId,
             calendar = tomorrow,
-            dstOffsetHours = dstOffsetHours
+            dstOffsetHours = dstOffsetHours,
+            timezone = timezone
         )
     }
 

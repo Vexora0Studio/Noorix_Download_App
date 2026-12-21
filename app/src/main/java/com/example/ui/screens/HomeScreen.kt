@@ -23,29 +23,44 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,7 +73,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.cloud.CloudAiConfig
 import com.example.data.model.AppLanguage
+import com.example.data.model.DEFAULT_HOME_SECTION_ORDER
 import com.example.data.model.IslamicReminder
 import com.example.data.model.OfflineStorageSummary
 import com.example.data.model.PrayerName
@@ -69,6 +86,9 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.IslamicGeometricBackground
 import com.example.ui.components.VexoraFooter
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.EmeraldGreen
+import com.example.ui.theme.ForestGreen
+import com.example.ui.theme.IslamicGold
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.viewmodel.NextPrayerCountdown
 import com.example.ui.viewmodel.PrayerUiState
@@ -91,6 +111,7 @@ fun HomeScreen(
     khatmahPercent: Int = 0,
     xpLevel: Int = 1,
     unreadNotificationsCount: Int = 0,
+    cloudAiConfig: CloudAiConfig = CloudAiConfig(),
     onNavigateToPrayers: () -> Unit,
     onNavigateToQuran: (Int?) -> Unit,
     onNavigateToAdhkar: () -> Unit,
@@ -113,12 +134,57 @@ fun HomeScreen(
     onNavigateToVoiceSearch: () -> Unit = {},
     onNavigateToQuranGoals: () -> Unit = {},
     onNavigateToFajrAlarm: () -> Unit = {},
+    onSetEasyMode: (Boolean) -> Unit = {},
+    onSetChildMode: (Boolean) -> Unit = {},
+    onUpdateHomeSectionOrder: (List<String>) -> Unit = {},
+    onToggleHomeSectionVisibility: (String) -> Unit = {},
+    onResetHomeCustomization: () -> Unit = {},
     onRetryPrayers: () -> Unit,
     onSpeakText: (String, String, String) -> Unit
 ) {
     val isAr = preferences.language == AppLanguage.ARABIC
     val greeting = getIslamicGreeting(isAr)
     val featuredDhikr = IslamicContentProvider.adhkarList.first()
+    var showHomeCustomizer by remember { mutableStateOf(false) }
+
+    if (showHomeCustomizer) {
+        HomeSectionCustomizerDialog(
+            isAr = isAr,
+            sectionOrder = preferences.homeSectionOrder.ifEmpty { DEFAULT_HOME_SECTION_ORDER },
+            hiddenSections = preferences.hiddenHomeSections,
+            onUpdateOrder = onUpdateHomeSectionOrder,
+            onToggleVisibility = onToggleHomeSectionVisibility,
+            onReset = onResetHomeCustomization,
+            onDismiss = { showHomeCustomizer = false }
+        )
+    }
+
+    if (preferences.easyModeEnabled) {
+        EasyModeHomeView(
+            preferences = preferences,
+            isAr = isAr,
+            greeting = greeting,
+            prayerUiState = prayerUiState,
+            nextPrayer = nextPrayer,
+            lastSurahDisplayName = lastSurahDisplayName,
+            khatmahPercent = khatmahPercent,
+            dailyTasksCompleted = dailyTasksCompleted,
+            dailyTasksTotal = dailyTasksTotal,
+            onNavigateToPrayers = onNavigateToPrayers,
+            onNavigateToQuran = { onNavigateToQuran(preferences.lastSurahNumber) },
+            onNavigateToAdhkar = onNavigateToAdhkar,
+            onNavigateToFajrAlarm = onNavigateToFajrAlarm,
+            onNavigateToDailyTasks = onNavigateToDailyTasks,
+            onExitEasyMode = { onSetEasyMode(false) }
+        )
+        return
+    }
+
+    val orderedSections = remember(preferences.homeSectionOrder, preferences.hiddenHomeSections) {
+        val base = preferences.homeSectionOrder.ifEmpty { DEFAULT_HOME_SECTION_ORDER }
+        val normalized = (base + DEFAULT_HOME_SECTION_ORDER).distinct()
+        normalized.filterNot { it in preferences.hiddenHomeSections }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -164,8 +230,11 @@ fun HomeScreen(
             }
         }
 
-        // 1. Noorix Logo + Islamic Greeting + Hijri & Gregorian Date + Location
-        item {
+        orderedSections.forEach { sectionId ->
+            when (sectionId) {
+                "greeting" -> {
+                    // 1. Noorix Logo + Islamic Greeting + Hijri & Gregorian Date + Location
+                    item(key = "home_sec_greeting") {
             GlassCard(modifier = Modifier.testTag("home_greeting_card")) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -316,15 +385,17 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+                    }
+                }
 
-        // 2. Hero Next Prayer Countdown Card
-        item {
+                "location" -> {
+                    // 2. Hero Next Prayer Countdown Card (Green Edition)
+                    item(key = "home_sec_location") {
             val heroBrush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFF0284C7),
-                    Color(0xFF0EA5E9),
-                    Color(0xFF38BDF8)
+                    ForestGreen,
+                    EmeraldGreen,
+                    Color(0xFF40916C)
                 )
             )
             Surface(
@@ -341,9 +412,20 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .background(heroBrush)
                 ) {
+                    if (preferences.visualEffectsEnabled) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_green_home_hero),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .alpha(0.18f)
+                        )
+                    }
                     IslamicGeometricBackground(
                         modifier = Modifier.matchParentSize(),
-                        lineColor = Color.White.copy(alpha = 0.14f)
+                        lineColor = Color.White.copy(alpha = 0.14f),
+                        enabled = preferences.visualEffectsEnabled
                     )
                     Column(
                         modifier = Modifier
@@ -450,11 +532,13 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+                    }
+                }
 
-        // 3. Five Daily Prayer Times Strip
-        if (prayerUiState is PrayerUiState.Success) {
-            item {
+                "prayers" -> {
+                    // 3. Five Daily Prayer Times Strip
+                    if (prayerUiState is PrayerUiState.Success) {
+                        item(key = "home_sec_prayers") {
                 GlassCard(modifier = Modifier.testTag("home_prayers_strip")) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -518,11 +602,13 @@ fun HomeScreen(
                             }
                     }
                 }
-            }
-        }
+                        }
+                    }
+                }
 
-        // 4. Daily Islamic Tasks Summary Card
-        item {
+                "tasks" -> {
+                    // 4. Daily Islamic Tasks Summary Card
+                    item(key = "home_sec_tasks") {
             GlassCard(
                 onClick = onNavigateToDailyTasks,
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
@@ -599,10 +685,12 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(50))
                 )
             }
-        }
+                    }
+                }
 
-        // 5. Quran Reading Progress & Khatmah Card
-        item {
+                "quran" -> {
+                    // 5. Quran Reading Progress & Khatmah Card
+                    item(key = "home_sec_quran") {
             val trackerProgress = if (khatmahPercent > 0) khatmahPercent / 100f else (preferences.lastSurahNumber.coerceIn(1, 114) / 114f)
             GlassCard(
                 onClick = { onNavigateToQuran(preferences.lastSurahNumber) },
@@ -664,10 +752,12 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(50))
                 )
             }
-        }
+                    }
+                }
 
-        // 6. Quick Access to Adhkar & Tasbeeh
-        item {
+                "adhkar" -> {
+                    // 6. Quick Access to Adhkar & Tasbeeh
+                    item(key = "home_sec_adhkar") {
             GlassCard(modifier = Modifier.testTag("home_quick_adhkar_card")) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -767,10 +857,12 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+                    }
+                }
 
-        // 7. Daily Islamic Reminder
-        item {
+                "reminder" -> {
+                    // 7. Daily Islamic Reminder
+                    item(key = "home_sec_reminder") {
             GlassCard(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                 modifier = Modifier.testTag("home_daily_reminder_card")
@@ -818,10 +910,12 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-        }
+                    }
+                }
 
-        // 8. Noorix Center Spotlight Card (v3.1) - strictly at index 7 after home_daily_reminder_card
-        item {
+                "noorix_center" -> {
+                    // 8. Noorix Center Spotlight Card (v3.1) - strictly at index 7 after home_daily_reminder_card
+                    item(key = "home_sec_noorix_center") {
             GlassCard(
                 onClick = onNavigateToNoorixCenter,
                 modifier = Modifier.testTag("home_noorix_center_card")
@@ -852,10 +946,12 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+                    }
+                }
 
-        // 9. NOORIX v4.0 Ecosystem Shortcuts (strictly after index 7)
-        item {
+                "ecosystem" -> {
+                    // 9. NOORIX v4.0 Ecosystem Shortcuts (strictly after index 7)
+                    item(key = "home_sec_ecosystem") {
             GlassCard(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
                 modifier = Modifier.testTag("home_v4_ecosystem_card")
@@ -923,6 +1019,9 @@ fun HomeScreen(
                             label = { Text(if (isAr) "المجتمع" else "Community") },
                             modifier = Modifier.testTag("home_v4_community_chip")
                         )
+                    }
+                }
+            }
                     }
                 }
             }
@@ -1029,10 +1128,421 @@ fun HomeScreen(
             }
         }
 
+        // 12. NOORIX V7.0 Ramadan Mubarak Coming Soon Banner (Admin-controllable)
+        if (cloudAiConfig.ramadanSectionEnabled) {
+            item(key = "home_v7_ramadan") {
+                GlassCard(
+                    onClick = onNavigateToRamadanEvents,
+                    containerColor = Color(0xFF1B4332).copy(alpha = 0.94f),
+                    borderColor = IslamicGold,
+                    modifier = Modifier.testTag("home_v7_ramadan_banner_card")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                    ) {
+                        if (preferences.visualEffectsEnabled) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_ramadan_mubarak_banner),
+                                contentDescription = if (isAr) "رمضان مبارك" else "Ramadan Mubarak",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .alpha(0.28f)
+                            )
+                        }
+                        Column(modifier = Modifier.padding(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isAr) "تجربة رمضان المبارك" else "Ramadan Mubarak Experience",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = IslamicGold
+                                ) {
+                                    Text(
+                                        text = if (isAr) "قريباً" else "COMING SOON",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0B1A13),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val adminBanner = if (isAr) {
+                                cloudAiConfig.ramadanBannerMessageAr
+                            } else {
+                                cloudAiConfig.ramadanBannerMessageEn
+                            }
+                            Text(
+                                text = adminBanner.ifBlank {
+                                    if (isAr) {
+                                        "الإمساكية الذكية، متابعة الصيام، الختمة الرمضانية، وليلة القدر قريباً في نوريكس."
+                                    } else {
+                                        "Smart Imsakiyah, Fasting tracker, Khatmah planner & Laylat al-Qadr modules coming soon."
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFD8F3DC)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 13. NOORIX V7.0 Child Mode Safe Learning Card
+        if (preferences.childModeEnabled) {
+            item(key = "home_v7_child_card") {
+                GlassCard(
+                    onClick = onNavigateToGames,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.testTag("home_v7_child_learning_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_kids_learning_card),
+                            contentDescription = if (isAr) "تعليم الأطفال" else "Kids Islamic Learning",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.ChildCare,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (isAr) "ركن الأطفال التعليمي الآمن" else "Safe Kids Islamic Learning",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (isAr) {
+                                    "تحديات الأنبياء والقرآن للأطفال مع إخفاء التفاعل الاجتماعي غير المناسب"
+                                } else {
+                                    "Prophet stories & Quran games for kids with social posting locked"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(onClick = onNavigateToAcademy) {
+                            Text(if (isAr) "تعلم" else "Learn")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 14. V7 Home Customization & Quick UX Modes Bar
+        item(key = "home_v7_customize") {
+            GlassCard(modifier = Modifier.testTag("home_v7_customize_row")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isAr) "تخصيص الرئيسية وأوضاع الاستخدام" else "Customize Home & UX Modes",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(
+                        onClick = { showHomeCustomizer = true },
+                        modifier = Modifier.testTag("home_open_customizer_btn")
+                    ) {
+                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (isAr) "ترتيب الأقسام" else "Reorder")
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = preferences.easyModeEnabled,
+                            onClick = { onSetEasyMode(!preferences.easyModeEnabled) },
+                            label = { Text(if (isAr) "الوضع المبسّط" else "Easy Mode") },
+                            modifier = Modifier.testTag("home_easy_mode_chip")
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = preferences.childModeEnabled,
+                            onClick = { onSetChildMode(!preferences.childModeEnabled) },
+                            label = { Text(if (isAr) "وضع الأطفال" else "Child Mode") },
+                            modifier = Modifier.testTag("home_child_mode_chip")
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             VexoraFooter(isArabic = isAr)
         }
     }
+}
+
+@Composable
+private fun EasyModeHomeView(
+    preferences: UserPreferences,
+    isAr: Boolean,
+    greeting: String,
+    prayerUiState: PrayerUiState,
+    nextPrayer: NextPrayerCountdown?,
+    lastSurahDisplayName: String?,
+    khatmahPercent: Int,
+    dailyTasksCompleted: Int,
+    dailyTasksTotal: Int,
+    onNavigateToPrayers: () -> Unit,
+    onNavigateToQuran: () -> Unit,
+    onNavigateToAdhkar: () -> Unit,
+    onNavigateToFajrAlarm: () -> Unit,
+    onNavigateToDailyTasks: () -> Unit,
+    onExitEasyMode: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("home_easy_mode_list"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            GlassCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)) {
+                Text(
+                    text = greeting,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (isAr) {
+                        "الوضع المبسّط نشط • أزرار كبيرة وواضحة للوصول السريع"
+                    } else {
+                        "Easy Mode active • Large, clear essentials for effortless access"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        item {
+            Button(
+                onClick = onNavigateToPrayers,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                val prayerLabel = if (prayerUiState is PrayerUiState.Success && nextPrayer != null) {
+                    val name = if (isAr) nextPrayer.nextPrayer.titleAr else nextPrayer.nextPrayer.titleEn
+                    if (isAr) "الصلاة القادمة: $name (${nextPrayer.nextPrayerTimeFormatted})"
+                    else "Next Prayer: $name (${nextPrayer.nextPrayerTimeFormatted})"
+                } else {
+                    if (isAr) "مواقيت الصلاة والأذان" else "Prayer Times & Adhan"
+                }
+                Text(prayerLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Button(
+                onClick = onNavigateToQuran,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                val surahLabel = lastSurahDisplayName ?: if (isAr) "سورة ${preferences.lastSurahNumber}" else "Surah ${preferences.lastSurahNumber}"
+                Text(
+                    text = if (isAr) "فتح القرآن الكريم ($surahLabel • $khatmahPercent%)" else "Open Holy Quran ($surahLabel • $khatmahPercent%)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = onNavigateToAdhkar,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Text(
+                    text = if (isAr) "أذكار الصباح والمساء والمسبحة" else "Daily Adhkar & Tasbeeh",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onNavigateToFajrAlarm,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(60.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(if (isAr) "منبه الفجر" else "Fajr Alarm", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onNavigateToDailyTasks,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(60.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        text = if (isAr) "المهام ($dailyTasksCompleted/$dailyTasksTotal)" else "Tasks ($dailyTasksCompleted/$dailyTasksTotal)",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = onExitEasyMode,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("home_exit_easy_mode_button"),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(if (isAr) "العودة للواجهة الكاملة" else "Switch Back to Full View")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSectionCustomizerDialog(
+    isAr: Boolean,
+    sectionOrder: List<String>,
+    hiddenSections: Set<String>,
+    onUpdateOrder: (List<String>) -> Unit,
+    onToggleVisibility: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (isAr) "ترتيب وإظهار أقسام الرئيسية" else "Customize Home Sections",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                sectionOrder.forEachIndexed { idx, id ->
+                    val hidden = id in hiddenSections
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = homeSectionDisplayTitle(id, isAr),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (idx > 0) {
+                                        val mutable = sectionOrder.toMutableList()
+                                        val moved = mutable.removeAt(idx)
+                                        mutable.add(idx - 1, moved)
+                                        onUpdateOrder(mutable)
+                                    }
+                                },
+                                enabled = idx > 0
+                            ) {
+                                Icon(Icons.Default.ArrowUpward, contentDescription = "Up", modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (idx < sectionOrder.lastIndex) {
+                                        val mutable = sectionOrder.toMutableList()
+                                        val moved = mutable.removeAt(idx)
+                                        mutable.add(idx + 1, moved)
+                                        onUpdateOrder(mutable)
+                                    }
+                                },
+                                enabled = idx < sectionOrder.lastIndex
+                            ) {
+                                Icon(Icons.Default.ArrowDownward, contentDescription = "Down", modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = { onToggleVisibility(id) }) {
+                                Icon(
+                                    imageVector = if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = if (hidden) "Show" else "Hide",
+                                    tint = if (hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isAr) "تم" else "Done")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onReset) {
+                Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(if (isAr) "استعادة الافتراضي" else "Reset")
+            }
+        }
+    )
+}
+
+private fun homeSectionDisplayTitle(id: String, isAr: Boolean): String = when (id) {
+    "greeting" -> if (isAr) "الترحيب والتاريخ الهجري" else "Greeting & Hijri Date"
+    "location" -> if (isAr) "الصلاة القادمة والعد التنازلي" else "Next Prayer Countdown"
+    "prayers" -> if (isAr) "شريط الصلوات الخمس" else "Five Daily Prayers"
+    "tasks" -> if (isAr) "المهام اليومية" else "Daily Tasks"
+    "quran" -> if (isAr) "تقدم القرآن والختمة" else "Quran & Khatmah"
+    "adhkar" -> if (isAr) "الوصول السريع للأذكار" else "Quick Adhkar"
+    "reminder" -> if (isAr) "التذكرة اليومية" else "Daily Reminder"
+    "noorix_center" -> if (isAr) "مركز Noorix والأوسمة" else "Noorix Center"
+    "ecosystem" -> if (isAr) "منظومة الخدمات المتكاملة" else "Islamic Ecosystem"
+    else -> id
 }
 
 private fun getIslamicGreeting(isArabic: Boolean): String {

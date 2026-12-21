@@ -4,20 +4,47 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import com.example.data.repository.AiResponseMode
 import com.example.security.SecurityGuard
 import com.example.security.SlidingWindowRateLimiter
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
+private const val TAG = "NoorixAiAssistant"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
+
 /**
- * Noorix AI — Smart Assistant powered by Firebase AI Logic (gemini-3.8-flash).
+ * Noorix AI — Smart Assistant powered by Firebase AI Logic (gemini-4-hydrogen + gemini-3.5-flash-lite failover).
  * Handles general, Islamic, educational, and technical questions in Arabic & English,
  * supports multi-turn chat context, response length modes, and Photo Picker image understanding.
  * Secured with Firebase App Check, input sanitization, and sliding-window rate limiting.
@@ -26,32 +53,59 @@ class NoorixAiAssistant {
 
     private val rateLimiter = SlidingWindowRateLimiter(maxRequests = 12, windowMillis = 60_000L)
 
-    private val modelCache = mutableMapOf<String, com.google.firebase.ai.GenerativeModel>()
+    private val modelCache = mutableMapOf<String, GenerativeModel>()
 
-    private fun getModel(modelName: String): com.google.firebase.ai.GenerativeModel {
-        val safeModel = if (modelName in SUPPORTED_MODELS) modelName else DEFAULT_MODEL
+    private val systemPrompt = content {
+        text(
+            """
+            You are Noorix AI, an intelligent, accurate, helpful assistant inside the Noorix app by Vexora Studio.
+            You help users with general knowledge, Islamic and religious questions, educational topics, study help, and technical questions.
+            Rules you MUST follow strictly:
+            1. Respond directly in the exact language of the user's prompt (Arabic or English).
+            2. NEVER open with empty welcoming or filler phrases such as "يسعدني مساعدتك", "أهلاً بك، بخصوص سؤالك", "مرحباً! سأجيبك عن...", "Certainly! I'd be happy to help", or "Great question!". Start immediately with the substance of the answer.
+            3. Maintain complete context across multi-turn follow-up questions using the provided chat history without asking the user to repeat themselves.
+            4. For Islamic/religious topics: NEVER fabricate, guess, or invent Quranic verses or Hadith. Cite verified Surah/Ayah numbers or authentic Hadith books only when certain; otherwise state clearly that you are summarizing the meaning. Do not issue authoritative personal fatwas—suggest consulting qualified local scholars for complex personal rulings.
+            5. For educational, technical, and image-based questions: inspect any attached image carefully, explain clearly step-by-step, and verify reasoning.
+            6. Format answers cleanly for mobile readability using short paragraphs or bullet points when appropriate, adapting length to the requested style (Auto / Concise / Detailed).
+            """.trimIndent()
+        )
+    }
+
+    private fun getModel(modelName: String): GenerativeModel {
+        val safeModel = when (modelName) {
+            in SUPPORTED_MODELS -> modelName
+            LEGACY_FLASH_MODEL -> DEFAULT_MODEL
+            else -> DEFAULT_MODEL
+        }
+        val level = if (safeModel == FAST_LITE_MODEL) ThinkingLevel.MINIMAL else ThinkingLevel.LOW
         return synchronized(modelCache) {
             modelCache.getOrPut(safeModel) {
                 Firebase.ai.generativeModel(
                     modelName = safeModel,
-                    systemInstruction = content {
-                        text(
-                            """
-                            You are Noorix AI, an intelligent, accurate, helpful assistant inside the Noorix app by Vexora Studio.
-                            You help users with general knowledge, Islamic and religious questions, educational topics, study help, and technical questions.
-                            Rules you MUST follow strictly:
-                            1. Respond directly in the exact language of the user's prompt (Arabic or English).
-                            2. NEVER open with empty welcoming or filler phrases such as "يسعدني مساعدتك", "أهلاً بك، بخصوص سؤالك", "مرحباً! سأجيبك عن...", "Certainly! I'd be happy to help", or "Great question!". Start immediately with the substance of the answer.
-                            3. Maintain complete context across multi-turn follow-up questions using the provided chat history without asking the user to repeat themselves.
-                            4. For Islamic/religious topics: NEVER fabricate, guess, or invent Quranic verses or Hadith. Cite verified Surah/Ayah numbers or authentic Hadith books only when certain; otherwise state clearly that you are summarizing the meaning. Do not issue authoritative personal fatwas—suggest consulting qualified local scholars for complex personal rulings.
-                            5. For educational, technical, and image-based questions: inspect any attached image carefully, explain clearly step-by-step, and verify reasoning.
-                            6. Format answers cleanly for mobile readability using short paragraphs or bullet points when appropriate, adapting length to the requested style (Auto / Concise / Detailed).
-                            """.trimIndent()
-                        )
-                    }
+                    generationConfig = generationConfig {
+                        thinkingConfig = thinkingConfig {
+                            thinkingLevel = level
+                        }
+                    },
+                    systemInstruction = systemPrompt
                 )
             }
         }
+    }
+
+    private fun isTransientAiFailure(t: Throwable): Boolean {
+        if (t is RequestTimeoutException || t is QuotaExceededException) {
+            return true
+        }
+        if (t is ServerException) {
+            val message = t.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+        }
+        return false
     }
 
     fun remainingQuotaInMinute(): Int = rateLimiter.remainingRequests()
@@ -131,19 +185,43 @@ class NoorixAiAssistant {
                 text("${sanitized.cleanText}$styleHint")
             }
 
-            val chat = getModel(modelName).startChat(history = chatHistory)
-            val responseBuilder = StringBuilder()
-            withTimeout(60_000L) {
-                chat.sendMessageStream(userContent).collect { chunk ->
-                    val piece = chunk.text.orEmpty()
-                    if (piece.isNotEmpty()) {
-                        responseBuilder.append(piece)
-                        onChunk(responseBuilder.toString())
+            suspend fun executeStream(targetModelName: String, timeoutMs: Long): String {
+                val model = getModel(targetModelName)
+                val chat = model.startChat(history = chatHistory)
+                val responseBuilder = StringBuilder()
+                withTimeout(timeoutMs) {
+                    chat.sendMessageStream(userContent).collect { chunk ->
+                        val piece = chunk.text.orEmpty()
+                        if (piece.isNotEmpty()) {
+                            responseBuilder.append(piece)
+                            onChunk(responseBuilder.toString())
+                        }
                     }
                 }
+                return responseBuilder.toString().trim()
             }
+
+            val requestedPrimary = if (modelName == LEGACY_FLASH_MODEL) DEFAULT_MODEL else modelName
+            val finalOutput = if (requestedPrimary == FAST_LITE_MODEL) {
+                executeStream(FAST_LITE_MODEL, FALLBACK_TIMEOUT_MS)
+            } else {
+                try {
+                    executeStream(requestedPrimary, PRIMARY_TIMEOUT_MS)
+                } catch (e: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    Log.w(TAG, "Primary model $requestedPrimary timed out; failing over to $FAST_LITE_MODEL", e)
+                    executeStream(FAST_LITE_MODEL, FALLBACK_TIMEOUT_MS)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    if (!isTransientAiFailure(t)) throw t
+                    currentCoroutineContext().ensureActive()
+                    Log.w(TAG, "Primary model $requestedPrimary hit transient error; failing over to $FAST_LITE_MODEL", t)
+                    executeStream(FAST_LITE_MODEL, FALLBACK_TIMEOUT_MS)
+                }
+            }
+
             val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
-            val finalOutput = responseBuilder.toString().trim()
             if (finalOutput.isEmpty()) {
                 onTelemetry?.invoke(elapsedMs, false, "empty_response")
                 Result.failure(
@@ -167,6 +245,7 @@ class NoorixAiAssistant {
                 )
             )
         } catch (t: Throwable) {
+            Log.e(TAG, "Noorix AI stream error", t)
             val cleanErr = SecurityGuard.sanitizeThrowableMessage(t, isArabic)
             onTelemetry?.invoke(System.currentTimeMillis() - startMs, false, t.javaClass.simpleName)
             Result.failure(IllegalStateException(cleanErr))
@@ -174,9 +253,12 @@ class NoorixAiAssistant {
     }
 
     companion object {
-        const val DEFAULT_MODEL = "gemini-3.8-flash"
+        const val DEFAULT_MODEL = "gemini-4-hydrogen"
         const val FAST_LITE_MODEL = "gemini-3.5-flash-lite"
-        val SUPPORTED_MODELS = setOf(DEFAULT_MODEL, FAST_LITE_MODEL)
+        const val LEGACY_FLASH_MODEL = "gemini-3.8-flash"
+        const val FALLBACK_FLASH_MODEL = LEGACY_FLASH_MODEL
+        val SUPPORTED_MODELS = setOf(DEFAULT_MODEL, FAST_LITE_MODEL, LEGACY_FLASH_MODEL)
+
         suspend fun decodeAndDownscaleBitmap(
             context: Context,
             uri: Uri,

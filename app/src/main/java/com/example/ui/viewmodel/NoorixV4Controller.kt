@@ -8,11 +8,13 @@ import com.example.data.cloud.CloudAiConfig
 import com.example.data.cloud.CloudAuditLog
 import com.example.data.cloud.CloudContentReport
 import com.example.data.cloud.CloudReleaseRecord
+import com.example.data.cloud.CloudSyncStatus
 import com.example.data.cloud.CloudUserRecord
 import com.example.data.cloud.CommunityCategory
 import com.example.data.cloud.CommunityComment
 import com.example.data.cloud.CommunityPost
 import com.example.data.cloud.NoorixCloudRepository
+import com.example.data.cloud.V7SavedAiConversation
 import com.example.data.model.AppLanguage
 import com.example.data.model.PrayerName
 import com.example.data.repository.AcademyCertificate
@@ -122,11 +124,22 @@ class NoorixV4Controller(
     private val _aiTelemetry = MutableStateFlow(store.loadAiTelemetry())
     val aiTelemetry: StateFlow<AiTelemetryState> = _aiTelemetry.asStateFlow()
 
+    // ---------------- V7 Cloud Sync & Saved AI Threads ----------------
+    private val _cloudSyncStatus = MutableStateFlow(CloudSyncStatus.LOCAL_ONLY)
+    val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
+
+    private val _savedAiConversations = MutableStateFlow<List<V7SavedAiConversation>>(emptyList())
+    val savedAiConversations: StateFlow<List<V7SavedAiConversation>> = _savedAiConversations.asStateFlow()
+
+    private val _v7SyncedPayloads = MutableStateFlow<Map<String, String>>(emptyMap())
+    val v7SyncedPayloads: StateFlow<Map<String, String>> = _v7SyncedPayloads.asStateFlow()
+
     init {
         scope.launch {
             authState.collect { auth ->
                 cloudRepo.clearAllListeners()
                 if (auth.isSignedIn && auth.uid.isNotBlank()) {
+                    _cloudSyncStatus.value = CloudSyncStatus.SYNCING
                     val admin = cloudRepo.checkHasAdminAccess(auth.uid, auth.email, auth.isEmailVerified)
                     _isAdminVerified.value = admin
                     cloudRepo.listenToAiConfig { cfg ->
@@ -140,11 +153,18 @@ class NoorixV4Controller(
                         onError = { err -> _communityMessage.value = err }
                     )
                     cloudRepo.fetchCloudReleases().onSuccess { _cloudReleases.value = it }
+                    val statesRes = cloudRepo.fetchAllV7UserStates(auth.uid)
+                    statesRes.onSuccess { _v7SyncedPayloads.value = it }
+                    cloudRepo.fetchSavedAiConversations(auth.uid).onSuccess { _savedAiConversations.value = it }
+                    _cloudSyncStatus.value = if (statesRes.isSuccess) CloudSyncStatus.SYNCED else CloudSyncStatus.ERROR
                 } else {
                     _isAdminVerified.value = false
                     _communityPosts.value = emptyList()
                     _likedPostIds.value = emptySet()
                     _activePostComments.value = emptyList()
+                    _savedAiConversations.value = emptyList()
+                    _v7SyncedPayloads.value = emptyMap()
+                    _cloudSyncStatus.value = CloudSyncStatus.LOCAL_ONLY
                 }
             }
         }
@@ -274,6 +294,74 @@ class NoorixV4Controller(
     fun exportBackupJson(khatmahPct: Int, totalXp: Int, streakDays: Int): String {
         val name = authState.value.displayName.ifBlank { "Noorix User" }
         return store.exportBackupJson(name, khatmahPct, totalXp, streakDays)
+    }
+
+    fun syncV7StateSlice(stateId: String, payloadJson: String) {
+        val auth = authState.value
+        if (!auth.isSignedIn || auth.uid.isBlank()) {
+            _cloudSyncStatus.value = CloudSyncStatus.LOCAL_ONLY
+            return
+        }
+        scope.launch {
+            _cloudSyncStatus.value = CloudSyncStatus.SYNCING
+            val res = cloudRepo.syncV7UserState(auth.uid, stateId, payloadJson)
+            if (res.isSuccess) {
+                _v7SyncedPayloads.value = _v7SyncedPayloads.value + (stateId to payloadJson)
+                _cloudSyncStatus.value = CloudSyncStatus.SYNCED
+            } else {
+                _cloudSyncStatus.value = CloudSyncStatus.ERROR
+            }
+        }
+    }
+
+    fun syncSavedAiConversation(
+        conversationId: String,
+        title: String,
+        messagesJson: String,
+        isFavorite: Boolean,
+        modelUsed: String
+    ) {
+        val auth = authState.value
+        if (!auth.isSignedIn || auth.uid.isBlank()) return
+        scope.launch {
+            _cloudSyncStatus.value = CloudSyncStatus.SYNCING
+            val res = cloudRepo.syncSavedAiConversation(
+                uid = auth.uid,
+                conversationId = conversationId,
+                title = title,
+                messagesJson = messagesJson,
+                isFavorite = isFavorite,
+                modelUsed = modelUsed
+            )
+            if (res.isSuccess) {
+                cloudRepo.fetchSavedAiConversations(auth.uid).onSuccess {
+                    _savedAiConversations.value = it
+                }
+                _cloudSyncStatus.value = CloudSyncStatus.SYNCED
+            } else {
+                _cloudSyncStatus.value = CloudSyncStatus.ERROR
+            }
+        }
+    }
+
+    fun deleteSavedAiConversation(conversationId: String) {
+        val auth = authState.value
+        if (!auth.isSignedIn || auth.uid.isBlank()) return
+        scope.launch {
+            cloudRepo.deleteSavedAiConversation(auth.uid, conversationId).onSuccess {
+                _savedAiConversations.value = _savedAiConversations.value.filterNot { it.id == conversationId }
+            }
+        }
+    }
+
+    fun refreshSavedAiConversations() {
+        val auth = authState.value
+        if (!auth.isSignedIn || auth.uid.isBlank()) return
+        scope.launch {
+            cloudRepo.fetchSavedAiConversations(auth.uid).onSuccess {
+                _savedAiConversations.value = it
+            }
+        }
     }
 
     fun clearProfileStatus() {
@@ -477,7 +565,10 @@ class NoorixV4Controller(
     // ---------------- AI Model & Telemetry ----------------
 
     fun setSelectedAiModel(modelName: String) {
-        val safe = if (modelName == "gemini-3.5-flash-lite") "gemini-3.5-flash-lite" else "gemini-3.8-flash"
+        val safe = when (modelName) {
+            "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen" -> modelName
+            else -> "gemini-4-hydrogen"
+        }
         _selectedAiModel.value = safe
         store.saveAiModelAndTelemetry(safe, _aiTelemetry.value)
     }

@@ -12,8 +12,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
+import com.example.data.model.ArabicFontChoice
+import com.example.data.model.DEFAULT_HOME_SECTION_ORDER
 import com.example.data.model.PrayerName
 import com.example.data.model.QuranBookmark
+import com.example.data.model.ReadingPalette
 import com.example.data.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,6 +31,20 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val LANGUAGE = stringPreferencesKey("language")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ARABIC_FONT_CHOICE = stringPreferencesKey("arabic_font_choice")
+        val FONT_SCALE = floatPreferencesKey("font_scale_multiplier")
+        val HIGH_CONTRAST = booleanPreferencesKey("high_contrast_enabled")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion_enabled")
+        val LARGE_BUTTONS = booleanPreferencesKey("large_buttons_enabled")
+        val VISUAL_EFFECTS = booleanPreferencesKey("visual_effects_enabled")
+        val EASY_MODE = booleanPreferencesKey("easy_mode_enabled")
+        val CHILD_MODE = booleanPreferencesKey("child_mode_enabled")
+        val HOME_SECTION_ORDER = stringPreferencesKey("home_section_order")
+        val HIDDEN_HOME_SECTIONS = stringSetPreferencesKey("hidden_home_sections")
+        val FAVORITE_RECITERS = stringSetPreferencesKey("favorite_reciter_ids")
+        val LAST_AUDIO_SURAH = intPreferencesKey("last_audio_surah")
+        val LAST_AUDIO_POSITION_MS = intPreferencesKey("last_audio_position_ms")
         val USE_AUTO_LOCATION = booleanPreferencesKey("use_auto_location")
         val SELECTED_CITY_ID = stringPreferencesKey("selected_city_id")
         val CUSTOM_LOCATION_LABEL = stringPreferencesKey("custom_location_label")
@@ -60,11 +78,27 @@ class PreferencesRepository(private val context: Context) {
         val GITHUB_RELEASE_REPO = stringPreferencesKey("github_release_repo")
         val DST_OFFSET_HOURS = intPreferencesKey("dst_offset_hours")
         val NIGHT_COMFORT_READER = booleanPreferencesKey("night_comfort_reader")
+        val READING_PALETTE = stringPreferencesKey("reading_palette")
+        val SIGN_IN_NOTE_SEEN = booleanPreferencesKey("sign_in_note_seen")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         val langCode = prefs[Keys.LANGUAGE] ?: AppLanguage.ARABIC.code
         val language = AppLanguage.entries.firstOrNull { it.code == langCode } ?: AppLanguage.ARABIC
+        val legacyDark = prefs[Keys.DARK_THEME] ?: false
+        val themeModeCode = prefs[Keys.THEME_MODE]
+        val themeMode = if (themeModeCode != null) {
+            AppThemeMode.entries.firstOrNull { it.code == themeModeCode } ?: AppThemeMode.LIGHT
+        } else {
+            if (legacyDark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        }
+        val fontChoiceCode = prefs[Keys.ARABIC_FONT_CHOICE] ?: ArabicFontChoice.CAIRO.code
+        val arabicFontChoice = ArabicFontChoice.entries.firstOrNull { it.code == fontChoiceCode } ?: ArabicFontChoice.CAIRO
+        val paletteCode = prefs[Keys.READING_PALETTE] ?: ReadingPalette.DEFAULT.code
+        val readingPalette = ReadingPalette.entries.firstOrNull { it.code == paletteCode } ?: ReadingPalette.DEFAULT
+        val savedOrderRaw = prefs[Keys.HOME_SECTION_ORDER]
+        val parsedOrder = decodeSectionOrder(savedOrderRaw)
+
         val prayerAdhanMap = mapOf(
             PrayerName.FAJR to (prefs[Keys.ADHAN_PRAYER_FAJR] ?: true),
             PrayerName.DHUHR to (prefs[Keys.ADHAN_PRAYER_DHUHR] ?: true),
@@ -74,7 +108,21 @@ class PreferencesRepository(private val context: Context) {
         )
         UserPreferences(
             language = language,
-            darkTheme = prefs[Keys.DARK_THEME] ?: false,
+            darkTheme = legacyDark,
+            themeMode = themeMode,
+            arabicFontChoice = arabicFontChoice,
+            fontScaleMultiplier = (prefs[Keys.FONT_SCALE] ?: 1.0f).coerceIn(0.85f, 1.45f),
+            highContrastEnabled = prefs[Keys.HIGH_CONTRAST] ?: false,
+            reduceMotionEnabled = prefs[Keys.REDUCE_MOTION] ?: false,
+            largeButtonsEnabled = prefs[Keys.LARGE_BUTTONS] ?: false,
+            visualEffectsEnabled = prefs[Keys.VISUAL_EFFECTS] ?: true,
+            easyModeEnabled = prefs[Keys.EASY_MODE] ?: false,
+            childModeEnabled = prefs[Keys.CHILD_MODE] ?: false,
+            homeSectionOrder = parsedOrder,
+            hiddenHomeSections = prefs[Keys.HIDDEN_HOME_SECTIONS] ?: emptySet(),
+            favoriteReciterIds = prefs[Keys.FAVORITE_RECITERS] ?: emptySet(),
+            lastAudioSurahNumber = (prefs[Keys.LAST_AUDIO_SURAH] ?: 1).coerceIn(1, 114),
+            lastAudioPositionMs = (prefs[Keys.LAST_AUDIO_POSITION_MS] ?: 0).coerceAtLeast(0),
             useAutoLocation = prefs[Keys.USE_AUTO_LOCATION] ?: true,
             selectedCityId = prefs[Keys.SELECTED_CITY_ID] ?: "makkah",
             customLocationLabel = prefs[Keys.CUSTOM_LOCATION_LABEL] ?: "مكة المكرمة، السعودية",
@@ -103,8 +151,17 @@ class PreferencesRepository(private val context: Context) {
             lastSyncedEpochMillis = prefs[Keys.LAST_SYNC_EPOCH] ?: 0L,
             githubReleaseRepo = prefs[Keys.GITHUB_RELEASE_REPO] ?: "vexora0studio/Noorix_Download_App",
             dstOffsetHours = (prefs[Keys.DST_OFFSET_HOURS] ?: 0).coerceIn(-1, 1),
-            nightComfortReader = prefs[Keys.NIGHT_COMFORT_READER] ?: false
+            nightComfortReader = prefs[Keys.NIGHT_COMFORT_READER] ?: false,
+            readingPalette = readingPalette
         )
+    }
+
+    val signInNoteSeenFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.SIGN_IN_NOTE_SEEN] ?: false
+    }
+
+    suspend fun setSignInNoteSeen(seen: Boolean) {
+        context.dataStore.edit { it[Keys.SIGN_IN_NOTE_SEEN] = seen }
     }
 
     suspend fun setLanguage(language: AppLanguage) {
@@ -112,7 +169,88 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun setDarkTheme(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DARK_THEME] = enabled }
+        context.dataStore.edit {
+            it[Keys.DARK_THEME] = enabled
+            it[Keys.THEME_MODE] = if (enabled) AppThemeMode.DARK.code else AppThemeMode.LIGHT.code
+        }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit {
+            it[Keys.THEME_MODE] = mode.code
+            it[Keys.DARK_THEME] = (mode == AppThemeMode.DARK)
+        }
+    }
+
+    suspend fun setArabicFontChoice(choice: ArabicFontChoice) {
+        context.dataStore.edit { it[Keys.ARABIC_FONT_CHOICE] = choice.code }
+    }
+
+    suspend fun setReadingPalette(palette: ReadingPalette) {
+        context.dataStore.edit { it[Keys.READING_PALETTE] = palette.code }
+    }
+
+    suspend fun setFontScaleMultiplier(scale: Float) {
+        context.dataStore.edit { it[Keys.FONT_SCALE] = scale.coerceIn(0.85f, 1.45f) }
+    }
+
+    suspend fun setHighContrastEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.HIGH_CONTRAST] = enabled }
+    }
+
+    suspend fun setReduceMotionEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.REDUCE_MOTION] = enabled }
+    }
+
+    suspend fun setLargeButtonsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.LARGE_BUTTONS] = enabled }
+    }
+
+    suspend fun setVisualEffectsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.VISUAL_EFFECTS] = enabled }
+    }
+
+    suspend fun setEasyModeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.EASY_MODE] = enabled }
+    }
+
+    suspend fun setChildModeEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CHILD_MODE] = enabled }
+    }
+
+    suspend fun setHomeSectionOrder(order: List<String>) {
+        val cleaned = normalizeSectionOrder(order)
+        context.dataStore.edit { it[Keys.HOME_SECTION_ORDER] = cleaned.joinToString(",") }
+    }
+
+    suspend fun toggleHomeSectionVisibility(sectionId: String) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[Keys.HIDDEN_HOME_SECTIONS] ?: emptySet()).toMutableSet()
+            if (current.contains(sectionId)) current.remove(sectionId) else current.add(sectionId)
+            prefs[Keys.HIDDEN_HOME_SECTIONS] = current
+        }
+    }
+
+    suspend fun resetHomeCustomization() {
+        context.dataStore.edit {
+            it.remove(Keys.HOME_SECTION_ORDER)
+            it.remove(Keys.HIDDEN_HOME_SECTIONS)
+        }
+    }
+
+    suspend fun toggleFavoriteReciter(editionId: String) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[Keys.FAVORITE_RECITERS] ?: emptySet()).toMutableSet()
+            if (current.contains(editionId)) current.remove(editionId) else current.add(editionId)
+            prefs[Keys.FAVORITE_RECITERS] = current
+        }
+    }
+
+    suspend fun setLastAudioPlayback(surahNumber: Int, positionMs: Int) {
+        context.dataStore.edit {
+            it[Keys.LAST_AUDIO_SURAH] = surahNumber.coerceIn(1, 114)
+            it[Keys.LAST_AUDIO_POSITION_MS] = positionMs.coerceAtLeast(0)
+        }
     }
 
     suspend fun setLocation(
@@ -250,6 +388,18 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setNightComfortReader(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NIGHT_COMFORT_READER] = enabled }
+    }
+
+    private fun decodeSectionOrder(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return DEFAULT_HOME_SECTION_ORDER
+        val parsed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        return normalizeSectionOrder(parsed)
+    }
+
+    private fun normalizeSectionOrder(order: List<String>): List<String> {
+        val valid = order.filter { it in DEFAULT_HOME_SECTION_ORDER }.distinct()
+        val missing = DEFAULT_HOME_SECTION_ORDER.filter { it !in valid }
+        return valid + missing
     }
 
     private fun decodeBookmarks(raw: String?): List<QuranBookmark> {

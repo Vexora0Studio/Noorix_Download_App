@@ -27,7 +27,10 @@ data class LiveSpeechState(
     val lastConfidence: Float = 0.85f,
     val lastWordConfidences: List<Float> = emptyList(),
     val statusNote: String? = null
-)
+) {
+    val isListening: Boolean
+        get() = status == LiveSpeechStatus.LISTENING
+}
 
 /**
  * Continuous Arabic SpeechRecognizer controller for live Quran recitation tracking

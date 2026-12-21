@@ -387,12 +387,12 @@ fun WhatsNewV2Screen(
                     }
                     Column {
                         Text(
-                            text = if (isAr) "الجديد في NOORIX v6.2" else "What's New in NOORIX v6.2",
+                            text = if (isAr) "الجديد في NOORIX v7.0" else "What's New in NOORIX v7.0",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isAr) "منبه الفجر الذكي • Vexora Studio" else "Smart Fajr Alarm Pro • Vexora Studio",
+                            text = if (isAr) "النسخة الخضراء والقرآن برو • Vexora Studio" else "Green Edition & Quran Pro • Vexora Studio",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -429,6 +429,14 @@ fun WhatsNewV2Screen(
         }
 
         val entries = listOf(
+            WhatsNewFeatureRow(
+                icon = Icons.Rounded.AutoAwesome,
+                titleAr = "جديد v7.0: النسخة الخضراء، القرآن برو، ورمضان",
+                titleEn = "New in v7.0: Green Edition, Quran Pro & Ramadan Hub",
+                descAr = "تصميم أخضر مريح، ٣ خطوط عربية، أوضاع السهل والأطفال، تصفية الأجزاء و١٢ قارئاً وتفسير الآيات، ومزامنة سحابية شاملة.",
+                descEn = "Green Islamic theme, 3 Arabic fonts, Easy & Child modes, 30 Juz & 12 reciters with Tafsir, and Cloud Sync.",
+                onClick = onOpenNoorixCenter
+            ),
             WhatsNewFeatureRow(
                 icon = Icons.Rounded.AutoAwesome,
                 titleAr = "جديد v4.0: مركز الأحاديث الستة، المكتبة، والأكاديمية",

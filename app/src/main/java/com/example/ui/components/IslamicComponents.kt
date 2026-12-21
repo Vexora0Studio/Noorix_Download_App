@@ -62,6 +62,7 @@ import com.example.R
 import com.example.ai.TtsPlaybackState
 import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
+import com.example.data.cloud.CloudSyncStatus
 import com.example.data.model.AppLanguage
 import kotlin.math.cos
 import kotlin.math.sin
@@ -69,8 +70,10 @@ import kotlin.math.sin
 @Composable
 fun IslamicGeometricBackground(
     modifier: Modifier = Modifier,
-    lineColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+    lineColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+    enabled: Boolean = true
 ) {
+    if (!enabled) return
     Canvas(modifier = modifier) {
         val cellSize = 72.dp.toPx()
         val cols = (size.width / cellSize).toInt() + 2
@@ -137,6 +140,7 @@ fun NoorixTopHeader(
     darkTheme: Boolean,
     isOnline: Boolean,
     unreadNotificationsCount: Int = 0,
+    cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.LOCAL_ONLY,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
     onOpenDownloadCenter: () -> Unit,
@@ -213,13 +217,42 @@ fun NoorixTopHeader(
                         }
                     }
                 }
-                Text(
-                    text = if (isAr) "تجربة إسلامية رسمية من استوديو فيكسورا" else "By Vexora Studio",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = if (isAr) "تجربة إسلامية رسمية من استوديو فيكسورا" else "By Vexora Studio",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (cloudSyncStatus != CloudSyncStatus.LOCAL_ONLY) {
+                        val (syncLabel, syncColor) = when (cloudSyncStatus) {
+                            CloudSyncStatus.SYNCING -> (if (isAr) "مزامنة..." else "Syncing") to Color(0xFF0284C7)
+                            CloudSyncStatus.SYNCED -> (if (isAr) "متزامن" else "Synced") to Color(0xFF059669)
+                            CloudSyncStatus.ERROR -> (if (isAr) "خطأ مزامنة" else "Sync Err") to Color(0xFFD97706)
+                            CloudSyncStatus.OFFLINE -> (if (isAr) "غير متصل" else "Offline") to Color(0xFFD97706)
+                            CloudSyncStatus.LOCAL_ONLY -> "" to Color.Transparent
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = syncColor.copy(alpha = 0.14f),
+                            modifier = Modifier.testTag("cloud_sync_status_pill")
+                        ) {
+                            Text(
+                                text = syncLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = syncColor,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
 

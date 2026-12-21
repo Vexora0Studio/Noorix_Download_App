@@ -20,6 +20,35 @@ object AppVersionRegistry {
 
     val releases: List<AppVersionReleaseNote> = listOf(
         AppVersionReleaseNote(
+            versionName = "7.0",
+            versionCode = 9,
+            releaseDate = "2026-12-11",
+            titleAr = "Noorix v7.0 — النسخة الخضراء الشاملة | القرآن برو | السحابة",
+            titleEn = "Noorix v7.0 — Green Edition | Quran Pro | Cloud Sync",
+            newFeaturesAr = listOf(
+                "هوية بصرية إسلامية خضراء متكاملة (الأخضر الغابي والزمردي والكريمي والذهبي الهادئ) مع أوضاع فاتح/داكن/تلقائي.",
+                "استوديو الخطوط وإمكانية الوصول: خطوط Cairo وAmiri وTajawal، تكبير الخط، التباين العالي، تقليل الحركة، والأزرار الكبيرة.",
+                "تجربة استخدام مرنة: الوضع السهل لكبار السن، وضع الأطفال الآمن، وترتيب وإخفاء أقسام الصفحة الرئيسية.",
+                "القرآن برو ماكس: تصفية الأجزاء الـ ٣٠، التفسير الموثق داخل القارئ، ١٢ قارئاً مع المفضلة، شريط التقديم وسرعة التلاوة، وطابور المراجعة الذكي.",
+                "تجربة رمضان المبارك (قريباً) مع تحكم الإدارة في الإظهار والرسائل السحابية.",
+                "ترقية Noorix AI V7 بنموذج Gemini 4 Hydrogen وحفظ المحادثات في السحابة، ومزامنة شاملة لبياناتك مع مؤشر الحالة المباشر."
+            ),
+            newFeaturesEn = listOf(
+                "Complete Green Islamic Palette (Forest, Emerald, Cream & Antique Gold) with Light, Dark, and Auto theme modes.",
+                "Typography & Accessibility Studio: Cairo, Amiri & Tajawal Arabic fonts, dynamic font scale, high contrast, reduce motion, and large buttons.",
+                "Flexible UX Modes: Easy Mode for simplicity, Family-safe Child Mode, and customizable Home screen section ordering & visibility.",
+                "Quran Pro Max: 30 Juz filter, in-reader verified Tafsir inspector, 12 reciters with favorites, audio seekbar & speed control, and Smart Spaced Revision Queue.",
+                "Ramadan Mubarak Experience (Coming Soon) with live Admin remote visibility toggles and custom bilingual banners.",
+                "Noorix AI V7 powered by Gemini 4 Hydrogen, Cloud Saved Conversations, study quizzes, and live Cloud Sync status tracking."
+            ),
+            fixesAr = listOf(
+                "مزامنة فئات الحالة السبع بسلاسة عبر Cloud Firestore وتصحيح حالة اعتماد منشورات المجتمع في لوحة الإدارة."
+            ),
+            fixesEn = listOf(
+                "Streamlined multi-slice Firestore Cloud Sync and aligned admin community moderation approval statuses with Firestore security rules."
+            )
+        ),
+        AppVersionReleaseNote(
             versionName = "6.2",
             versionCode = 8,
             releaseDate = "2026-12-10",

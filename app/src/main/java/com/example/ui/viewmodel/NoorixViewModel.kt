@@ -16,9 +16,12 @@ import com.example.audio.AdhanAndQuranAudioPlayer
 import com.example.audio.AudioPlaybackState
 import com.example.audio.AudioSourceKind
 import com.example.audio.OfflineChimeAudioProvider
+import com.example.data.cloud.V7SavedAiConversation
 import com.example.data.model.AdhanVoice
 import com.example.data.model.ApkReleaseUiState
 import com.example.data.model.AppLanguage
+import com.example.data.model.AppThemeMode
+import com.example.data.model.ArabicFontChoice
 import com.example.data.model.AyahItem
 import com.example.data.model.CityPreset
 import com.example.data.model.DhikrItem
@@ -29,6 +32,7 @@ import com.example.data.model.PrayerName
 import com.example.data.model.PrayerSchedule
 import com.example.data.model.PrayerTimeEntry
 import com.example.data.model.QuranBookmark
+import com.example.data.model.ReadingPalette
 import com.example.data.model.SurahDetail
 import com.example.data.model.SurahSummary
 import com.example.data.model.UserPreferences
@@ -58,6 +62,7 @@ import com.example.sensors.CompassState
 import com.example.updater.AppUpdaterController
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -67,8 +72,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -154,8 +163,12 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         repository = repository
     )
     private val pendingPrefsWrites = AtomicInteger(0)
+    private var prefetchAyahJob: Job? = null
     private val _preferences = MutableStateFlow(UserPreferences())
     val preferences: StateFlow<UserPreferences> = _preferences.asStateFlow()
+
+    private val _signInNoteSeen = MutableStateFlow(true)
+    val signInNoteSeen: StateFlow<Boolean> = _signInNoteSeen.asStateFlow()
 
     val fajrAlarm = FajrAlarmController(
         application = application,
@@ -245,6 +258,11 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            prefsRepo.signInNoteSeenFlow.collect { seen ->
+                _signInNoteSeen.value = seen
+            }
+        }
+        viewModelScope.launch {
             val initialPrefs = prefsRepo.preferencesFlow.first()
             if (pendingPrefsWrites.get() == 0) {
                 _preferences.value = initialPrefs
@@ -331,7 +349,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                     adhanPerPrayer = preferences.value.prayerAdhanEnabled,
                     language = language,
                     proMaxSettings = _prayerProMaxSettings.value,
-                    dstOffsetHours = preferences.value.dstOffsetHours
+                    dstOffsetHours = 0
                 )
             }
             notificationScheduler.scheduleAdhkarReminders(
@@ -357,6 +375,211 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             prefsRepo.setDarkTheme(!preferences.value.darkTheme)
         }
+    }
+
+    // ---------------- V7 Theme, Accessibility, UX Modes & Home Customization ----------------
+
+    fun setThemeMode(mode: AppThemeMode) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(themeMode = mode, darkTheme = mode == AppThemeMode.DARK) },
+            persist = { prefsRepo.setThemeMode(mode) }
+        )
+    }
+
+    fun setArabicFontChoice(choice: ArabicFontChoice) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(arabicFontChoice = choice) },
+            persist = { prefsRepo.setArabicFontChoice(choice) }
+        )
+    }
+
+    fun setReadingPalette(palette: ReadingPalette) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(readingPalette = palette) },
+            persist = { prefsRepo.setReadingPalette(palette) }
+        )
+    }
+
+    fun markSignInNoteSeen() {
+        _signInNoteSeen.value = true
+        viewModelScope.launch {
+            prefsRepo.setSignInNoteSeen(true)
+        }
+    }
+
+    fun setFontScaleMultiplier(scale: Float) {
+        val clamped = scale.coerceIn(0.85f, 1.45f)
+        updatePreferenceOptimistically(
+            transform = { it.copy(fontScaleMultiplier = clamped) },
+            persist = { prefsRepo.setFontScaleMultiplier(clamped) }
+        )
+    }
+
+    fun setHighContrastEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(highContrastEnabled = enabled) },
+            persist = { prefsRepo.setHighContrastEnabled(enabled) }
+        )
+    }
+
+    fun setReduceMotionEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(reduceMotionEnabled = enabled) },
+            persist = { prefsRepo.setReduceMotionEnabled(enabled) }
+        )
+    }
+
+    fun setLargeButtonsEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(largeButtonsEnabled = enabled) },
+            persist = { prefsRepo.setLargeButtonsEnabled(enabled) }
+        )
+    }
+
+    fun setVisualEffectsEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(visualEffectsEnabled = enabled) },
+            persist = { prefsRepo.setVisualEffectsEnabled(enabled) }
+        )
+    }
+
+    fun setEasyModeEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(easyModeEnabled = enabled) },
+            persist = { prefsRepo.setEasyModeEnabled(enabled) }
+        )
+    }
+
+    fun setChildModeEnabled(enabled: Boolean) {
+        updatePreferenceOptimistically(
+            transform = { it.copy(childModeEnabled = enabled) },
+            persist = { prefsRepo.setChildModeEnabled(enabled) }
+        )
+    }
+
+    fun setHomeSectionOrder(order: List<String>) {
+        viewModelScope.launch {
+            prefsRepo.setHomeSectionOrder(order)
+        }
+    }
+
+    fun toggleHomeSectionVisibility(sectionId: String) {
+        viewModelScope.launch {
+            prefsRepo.toggleHomeSectionVisibility(sectionId)
+        }
+    }
+
+    fun resetHomeCustomization() {
+        viewModelScope.launch {
+            prefsRepo.resetHomeCustomization()
+        }
+    }
+
+    fun toggleFavoriteReciter(editionId: String) {
+        viewModelScope.launch {
+            prefsRepo.toggleFavoriteReciter(editionId)
+        }
+    }
+
+    fun syncV7AllSlicesNow(isArabic: Boolean) {
+        val prefs = preferences.value
+        val tracker = v2.quranTracker.value
+        val memo = v2.memoProgress.value
+        val tasksSnap = v2.dailyTasks.value
+
+        val quranJson = JSONObject().apply {
+            put("lastSurah", prefs.lastSurahNumber)
+            put("lastAyah", prefs.lastAyahNumber)
+            put("khatmahCount", tracker.khatmahCount)
+            put("readSurahsCount", tracker.readSurahNumbers.size)
+            put("pagesToday", tracker.pagesReadToday)
+        }.toString()
+
+        val memoJson = JSONObject().apply {
+            put("completedExercises", memo.completedExercisesCount)
+            put("revisionQueueCount", memo.revisionQueue.size)
+            put("streakDays", tasksSnap.currentStreakDays())
+        }.toString()
+
+        val favJson = JSONObject().apply {
+            put("bookmarksCount", prefs.bookmarks.size)
+            put("favoriteReciters", JSONArray(prefs.favoriteReciterIds.toList()))
+            put("favoriteAdhkar", JSONArray(prefs.favoriteAdhkarIds.toList()))
+            put("hadithFavorites", JSONArray(v4.hadithFavorites.value.toList()))
+        }.toString()
+
+        val prayerJson = JSONObject().apply {
+            put("locationLabel", prefs.customLocationLabel)
+            put("calcMethodId", prefs.calculationMethodId)
+            put("asrSchoolId", prefs.asrSchoolId)
+            put("dstOffsetHours", prefs.dstOffsetHours)
+            put("selectedAdhanVoiceId", prefs.selectedAdhanVoiceId)
+        }.toString()
+
+        val settingsJson = JSONObject().apply {
+            put("language", prefs.language.code)
+            put("themeMode", prefs.themeMode.code)
+            put("arabicFont", prefs.arabicFontChoice.code)
+            put("fontScale", prefs.fontScaleMultiplier.toDouble())
+            put("easyMode", prefs.easyModeEnabled)
+            put("childMode", prefs.childModeEnabled)
+            put("highContrast", prefs.highContrastEnabled)
+            put("reduceMotion", prefs.reduceMotionEnabled)
+        }.toString()
+
+        v4.syncV7StateSlice("quran_progress", quranJson)
+        v4.syncV7StateSlice("memorization", memoJson)
+        v4.syncV7StateSlice("favorites", favJson)
+        v4.syncV7StateSlice("prayer_settings", prayerJson)
+        v4.syncV7StateSlice("user_settings", settingsJson)
+        v4.syncProfileAndDailyLifeNow(
+            isArabic = isArabic,
+            preferredLanguageCode = prefs.language.code,
+            khatmahPct = tracker.completionPercent(v2.surahAyahCounts.value),
+            totalXp = v2.gamesProgress.value.totalPoints,
+            streakDays = tasksSnap.currentStreakDays(),
+            adhkarCompletedCount = _adhkarProgressMap.value.count { it.value > 0 },
+            quranPagesRead = tracker.pagesReadToday
+        )
+    }
+
+    fun saveActiveAiSessionToCloud(sessionId: String, titleOverride: String? = null) {
+        val session = v2.aiSessions.value.firstOrNull { it.id == sessionId }
+        val msgs = session?.messages ?: v2.aiMessages.value
+        if (msgs.isEmpty()) return
+        val arr = JSONArray()
+        msgs.takeLast(40).forEach { m ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", m.id)
+                    put("role", m.role.name)
+                    put("text", m.text)
+                    put("timestamp", m.timestampMillis)
+                }
+            )
+        }
+        val title = titleOverride?.takeIf { it.isNotBlank() }
+            ?: session?.title
+            ?: msgs.firstOrNull()?.text?.take(48)
+            ?: "Noorix AI Chat"
+        v4.syncSavedAiConversation(
+            conversationId = sessionId.ifBlank { "conv_${System.currentTimeMillis()}" },
+            title = title,
+            messagesJson = arr.toString(),
+            isFavorite = true,
+            modelUsed = v4.selectedAiModel.value
+        )
+    }
+
+    fun seekAudioTo(positionMs: Int) {
+        audioPlayer.seekTo(positionMs)
+        viewModelScope.launch {
+            prefsRepo.setLastAudioPlayback(preferences.value.lastAudioSurahNumber, positionMs)
+        }
+    }
+
+    fun setAudioPlaybackSpeed(speed: Float) {
+        audioPlayer.setPlaybackSpeed(speed)
     }
 
     fun refreshPrayerTimesFromCurrentPrefs() {
@@ -386,7 +609,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 locationLabel = label,
                 methodId = methodId,
                 asrSchoolId = asrSchoolId,
-                dstOffsetHours = preferences.value.dstOffsetHours,
+                dstOffsetHours = 0,
                 isOnline = isOnline.value
             )
             result.fold(
@@ -405,7 +628,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         adhanPerPrayer = preferences.value.prayerAdhanEnabled,
                         language = preferences.value.language,
                         proMaxSettings = _prayerProMaxSettings.value,
-                        dstOffsetHours = preferences.value.dstOffsetHours
+                        dstOffsetHours = 0
                     )
                     fajrAlarm.reloadAndRescheduleFromPrefs()
                     refreshPrayerHealthReport(deepVerify = false)
@@ -539,7 +762,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 country = countryName,
                 methodId = prefs.calculationMethodId,
                 asrSchoolId = prefs.asrSchoolId,
-                dstOffsetHours = prefs.dstOffsetHours
+                dstOffsetHours = 0
             )
             result.fold(
                 onSuccess = { schedule ->
@@ -562,7 +785,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         adhanPerPrayer = prefs.prayerAdhanEnabled,
                         language = prefs.language,
                         proMaxSettings = _prayerProMaxSettings.value,
-                        dstOffsetHours = prefs.dstOffsetHours
+                        dstOffsetHours = 0
                     )
                     fajrAlarm.reloadAndRescheduleFromPrefs()
                     refreshPrayerHealthReport(deepVerify = false)
@@ -710,7 +933,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         adhanPerPrayer = nextMap,
                         language = _preferences.value.language,
                         proMaxSettings = nextProMax,
-                        dstOffsetHours = _preferences.value.dstOffsetHours
+                        dstOffsetHours = 0
                     )
                 }
                 refreshPrayerHealthReport(deepVerify = false)
@@ -731,7 +954,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         adhanPerPrayer = _preferences.value.prayerAdhanEnabled,
                         language = _preferences.value.language,
                         proMaxSettings = _prayerProMaxSettings.value,
-                        dstOffsetHours = _preferences.value.dstOffsetHours
+                        dstOffsetHours = 0
                     )
                 }
                 refreshPrayerHealthReport(deepVerify = false)
@@ -797,7 +1020,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 adhanPerPrayer = preferences.value.prayerAdhanEnabled,
                 language = preferences.value.language,
                 proMaxSettings = next,
-                dstOffsetHours = preferences.value.dstOffsetHours
+                dstOffsetHours = 0
             )
         }
         refreshPrayerHealthReport(deepVerify = false)
@@ -828,7 +1051,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                     adhanPerPrayer = preferences.value.prayerAdhanEnabled,
                     language = preferences.value.language,
                     proMaxSettings = _prayerProMaxSettings.value,
-                    dstOffsetHours = preferences.value.dstOffsetHours
+                    dstOffsetHours = 0
                 )
             }
             refreshPrayerHealthReport(deepVerify = true)
@@ -1147,15 +1370,20 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeSurahReader() {
+        prefetchAyahJob?.cancel()
+        prefetchAyahJob = null
         _surahDetailState.value = SurahDetailUiState.Idle
     }
 
     fun playAyah(detail: SurahDetail, ayahIndex: Int) {
         val ayah = detail.ayahs.getOrNull(ayahIndex) ?: return
+        prefetchAyahJob?.cancel()
+        prefetchAyahJob = null
         _activeAyahIndex.value = ayahIndex
         ttsPlayer.stop()
         viewModelScope.launch {
             prefsRepo.setLastReadingPosition(detail.summary.number, ayah.numberInSurah)
+            prefsRepo.setLastAudioPlayback(detail.summary.number, 0)
         }
         val prefs = preferences.value
         val isAr = prefs.language == AppLanguage.ARABIC
@@ -1167,10 +1395,37 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
         val reciterName = IslamicContentProvider.quranReciters
             .firstOrNull { it.editionId == detail.reciterId }
             ?.let { if (isAr) it.nameAr else it.nameEn } ?: detail.reciterId
+        val unavailableMessage = if (isAr) {
+            "تعذر تشغيل تلاوة $reciterName لهذه الآية."
+        } else {
+            "Couldn't play $reciterName for this ayah."
+        }
 
-        val localFile = ayah.localAudioPath?.let(::File)
+        // Full-Surah MP3 streams share the identical URL across all Ayahs in the Surah;
+        // when finished, advance directly to the next Surah instead of replaying the whole Surah per Ayah.
+        val isSingleMp3Surah = detail.ayahs.size > 1 &&
+            ayah.audioUrl.isNotBlank() &&
+            ayah.audioUrl == detail.ayahs.getOrNull(ayahIndex + 1)?.audioUrl
+
+        val candidates = buildAyahAudioCandidates(detail, ayah)
+        val localFile = findValidLocalOrPrefetchedAyahFile(
+            reciterId = detail.reciterId,
+            surahNumber = detail.summary.number,
+            ayah = ayah
+        )
+
+        if (localFile == null && candidates.isEmpty()) {
+            audioPlayer.showError(
+                kind = AudioSourceKind.QURAN,
+                title = title,
+                subtitle = reciterName,
+                message = unavailableMessage
+            )
+            return
+        }
+
         audioPlayer.playUrl(
-            url = ayah.audioUrl,
+            url = candidates.firstOrNull().orEmpty(),
             kind = AudioSourceKind.QURAN,
             title = title,
             subtitle = reciterName,
@@ -1178,10 +1433,17 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
             isMuted = false,
             repeat = audioPlayer.state.value.isRepeatEnabled,
             localFile = localFile,
+            fallbackUrls = candidates.drop(1),
+            errorMessageOverride = unavailableMessage,
+            onPrepared = {
+                if (!isSingleMp3Surah) {
+                    prefetchNextAyah(detail, ayahIndex)
+                }
+            },
             onCompleted = {
                 if (!audioPlayer.state.value.isRepeatEnabled) {
                     val overlay = quranCoach.readerOverlay.value
-                    if (overlay.loopEnabled) {
+                    if (overlay.loopEnabled && !isSingleMp3Surah) {
                         if (quranCoach.consumeOrResetAyahRepeat()) {
                             playAyah(detail, ayahIndex)
                         } else {
@@ -1189,6 +1451,13 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                             val toIdx = (overlay.loopToAyah - 1).coerceIn(fromIdx, (detail.ayahs.size - 1).coerceAtLeast(0))
                             val nextLoopIdx = if (ayahIndex in fromIdx until toIdx) ayahIndex + 1 else fromIdx
                             playAyah(detail, nextLoopIdx)
+                        }
+                    } else if (isSingleMp3Surah) {
+                        v2.toggleSurahCompleted(detail.summary.number, forceComplete = true)
+                        if (detail.summary.number < 114) {
+                            openAndAutoPlaySurah(detail.summary.number + 1)
+                        } else {
+                            _activeAyahIndex.value = -1
                         }
                     } else {
                         val nextIndex = ayahIndex + 1
@@ -1206,6 +1475,167 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         )
+    }
+
+    private fun buildAyahAudioCandidates(detail: SurahDetail, ayah: AyahItem): List<String> {
+        val surahNumber = detail.summary.number
+        val ayahInSurah = ayah.numberInSurah
+        val globalAyahNumber = ayah.globalNumber
+        val sss = surahNumber.toString().padStart(3, '0')
+        val aaa = ayahInSurah.toString().padStart(3, '0')
+
+        val primaryUrl = NoorixRepository.resolveAyahAudioUrl(
+            reciterId = detail.reciterId,
+            surahNumber = surahNumber,
+            ayahInSurah = ayahInSurah,
+            globalAyahNumber = globalAyahNumber,
+            apiAudioUrl = ayah.audioUrl
+        )
+
+        val reciters = IslamicContentProvider.quranReciters
+        val currentIdx = reciters.indexOfFirst { it.editionId == detail.reciterId }
+        val nextReciter = if (reciters.size > 1) {
+            val start = if (currentIdx >= 0) currentIdx + 1 else 0
+            (0 until reciters.size)
+                .map { reciters[(start + it) % reciters.size] }
+                .firstOrNull { it.editionId != detail.reciterId && it.ayahCdnBaseUrl.isNotBlank() }
+                ?: reciters.firstOrNull { it.editionId != detail.reciterId }
+        } else {
+            null
+        }
+        val nextReciterUrl = nextReciter?.let {
+            NoorixRepository.resolveAyahAudioUrl(
+                reciterId = it.editionId,
+                surahNumber = surahNumber,
+                ayahInSurah = ayahInSurah,
+                globalAyahNumber = globalAyahNumber
+            )
+        }
+
+        val everyAyahAlafasyUrl = "https://everyayah.com/data/Alafasy_128kbps/$sss$aaa.mp3"
+        val islamicNetworkUrl = "https://cdn.islamic.network/quran/audio/128/${detail.reciterId}/$globalAyahNumber.mp3"
+        val abdulBasitCdn64Url = "https://cdn.islamic.network/quran/audio/64/ar.abdulbasitmurattal/$globalAyahNumber.mp3"
+
+        return buildList {
+            addAll(withCdn64Fallback(primaryUrl))
+            if (detail.reciterId == "ar.abdulbasitmurattal") {
+                add(abdulBasitCdn64Url)
+            }
+            addAll(withCdn64Fallback(nextReciterUrl))
+            add(everyAyahAlafasyUrl)
+            if (detail.reciterId == "ar.abdulbasitmurattal") {
+                add(abdulBasitCdn64Url)
+            } else {
+                addAll(withCdn64Fallback(islamicNetworkUrl))
+            }
+        }.filter { it.isNotBlank() }.distinct()
+    }
+
+    private fun withCdn64Fallback(url: String?): List<String> {
+        if (url.isNullOrBlank()) return emptyList()
+        val cdn128Segment = "cdn.islamic.network/quran/audio/128/"
+        return if (url.contains(cdn128Segment)) {
+            listOf(url, url.replaceFirst(cdn128Segment, "cdn.islamic.network/quran/audio/64/"))
+        } else {
+            listOf(url)
+        }
+    }
+
+    private fun ayahPrefetchDir(): File =
+        File(getApplication<Application>().cacheDir, "quran_ayah_prefetch").apply {
+            if (!exists()) mkdirs()
+        }
+
+    private fun ayahPrefetchFile(reciterId: String, surahNumber: Int, ayahNumber: Int): File {
+        val safeReciter = reciterId.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val sss = surahNumber.toString().padStart(3, '0')
+        val aaa = ayahNumber.toString().padStart(3, '0')
+        return File(ayahPrefetchDir(), "${safeReciter}_${sss}${aaa}.mp3")
+    }
+
+    private fun findValidLocalOrPrefetchedAyahFile(
+        reciterId: String,
+        surahNumber: Int,
+        ayah: AyahItem
+    ): File? {
+        val downloaded = ayah.localAudioPath?.let(::File)
+        if (downloaded != null && downloaded.exists() && downloaded.length() > 10_000L) {
+            return downloaded
+        }
+        val prefetched = ayahPrefetchFile(reciterId, surahNumber, ayah.numberInSurah)
+        if (prefetched.exists() && prefetched.length() > 10_000L) {
+            return prefetched
+        }
+        return null
+    }
+
+    private fun prefetchNextAyah(detail: SurahDetail, currentIndex: Int) {
+        if (!isOnline.value) return
+        val nextAyah = detail.ayahs.getOrNull(currentIndex + 1) ?: return
+        if (findValidLocalOrPrefetchedAyahFile(detail.reciterId, detail.summary.number, nextAyah) != null) {
+            return
+        }
+        val candidates = buildAyahAudioCandidates(detail, nextAyah)
+        if (candidates.isEmpty()) return
+
+        val targetFile = ayahPrefetchFile(detail.reciterId, detail.summary.number, nextAyah.numberInSurah)
+        prefetchAyahJob?.cancel()
+        prefetchAyahJob = viewModelScope.launch(Dispatchers.IO) {
+            val tmpFile = File(targetFile.parentFile, "${targetFile.name}.tmp")
+            for (url in candidates) {
+                if (!isActive) return@launch
+                try {
+                    val request = Request.Builder().url(url).build()
+                    repository.httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use
+                        val contentType = response.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                        if (contentType.startsWith("text/") || contentType.startsWith("application/json")) {
+                            return@use
+                        }
+                        val body = response.body ?: return@use
+                        var totalBytes = 0L
+                        tmpFile.outputStream().use { out ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(8192)
+                                while (true) {
+                                    if (!isActive) {
+                                        tmpFile.delete()
+                                        return@launch
+                                    }
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    out.write(buffer, 0, read)
+                                    totalBytes += read
+                                }
+                            }
+                        }
+                        if (totalBytes > 10_000L && isActive) {
+                            if (targetFile.exists()) targetFile.delete()
+                            if (tmpFile.renameTo(targetFile)) {
+                                prunePrefetchCache()
+                                return@launch
+                            }
+                        }
+                        tmpFile.delete()
+                    }
+                } catch (ce: CancellationException) {
+                    tmpFile.delete()
+                    throw ce
+                } catch (e: Exception) {
+                    tmpFile.delete()
+                    Log.d(TAG, "Prefetch failed for $url: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun prunePrefetchCache(maxFiles: Int = 12) {
+        val dir = ayahPrefetchDir()
+        val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
+        if (files.size <= maxFiles) return
+        files.sortedBy { it.lastModified() }
+            .take(files.size - maxFiles)
+            .forEach { it.delete() }
     }
 
     fun openAndAutoPlaySurah(surahNumber: Int) {
@@ -1745,7 +2175,7 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
                         adhanPerPrayer = prefs.prayerAdhanEnabled,
                         language = prefs.language,
                         proMaxSettings = proMax,
-                        dstOffsetHours = prefs.dstOffsetHours
+                        dstOffsetHours = 0
                     )
                 }
             }
@@ -1754,6 +2184,8 @@ class NoorixViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        prefetchAyahJob?.cancel()
+        prefetchAyahJob = null
         networkMonitor.unregister()
         compassManager.stop()
         audioPlayer.stop()

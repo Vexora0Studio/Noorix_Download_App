@@ -155,6 +155,10 @@ class OfflineDownloadManager(
 
     fun getLocalAyahAudioFile(reciterId: String, surahNumber: Int, ayahInSurah: Int): File {
         val surahDir = File(File(quranAudioDir, reciterId), "surah_${surahNumber.toString().padStart(3, '0')}")
+        val fullSurahFile = File(surahDir, "surah_full.mp3")
+        if (fullSurahFile.exists() && fullSurahFile.length() > 10_000L) {
+            return fullSurahFile
+        }
         return File(surahDir, "ayah_${ayahInSurah.toString().padStart(3, '0')}.mp3")
     }
 
@@ -166,6 +170,8 @@ class OfflineDownloadManager(
     fun isSurahAudioDownloaded(reciterId: String, surahNumber: Int, expectedAyahs: Int): Boolean {
         val surahDir = File(File(quranAudioDir, reciterId), "surah_${surahNumber.toString().padStart(3, '0')}")
         if (!surahDir.exists()) return false
+        val fullSurahFile = File(surahDir, "surah_full.mp3")
+        if (fullSurahFile.exists() && fullSurahFile.length() > 10_000L) return true
         val validFiles = surahDir.listFiles()?.count { it.extension == "mp3" && it.length() > 2048L } ?: 0
         return expectedAyahs > 0 && validFiles >= expectedAyahs
     }
@@ -204,10 +210,11 @@ class OfflineDownloadManager(
                                 validCount++
                             }
                         }
+                        val hasFullSurah = files.any { it.name == "surah_full.mp3" && it.length() > 10_000L }
                         audioBytes += dirSize
                         if (reciterDir.name == reciterId && surahNum != null && validCount > 0) {
                             val expectedCount = getExpectedAyahCount(surahNum)
-                            if (expectedCount in 1..validCount) {
+                            if (hasFullSurah || (expectedCount in 1..validCount)) {
                                 downloadedAudioSurahs.add(surahNum)
                             }
                         }
@@ -451,7 +458,12 @@ class OfflineDownloadManager(
                     arabicText = ar.text,
                     englishTranslation = enText,
                     arabicTafsir = tafsirText,
-                    audioUrl = "https://cdn.islamic.network/quran/audio/128/$currentReciterId/${ar.number}.mp3",
+                    audioUrl = NoorixRepository.resolveAyahAudioUrl(
+                        reciterId = currentReciterId,
+                        surahNumber = surahNumber,
+                        ayahInSurah = ar.numberInSurah,
+                        globalAyahNumber = ar.number
+                    ),
                     localAudioPath = localAudio
                 )
             }
@@ -515,24 +527,60 @@ class OfflineDownloadManager(
             }
 
             var downloadedBytes = 0L
-            detail.ayahs.forEachIndexed { idx, ayah ->
-                if (!awaitIfPaused()) return@withContext Result.failure(IllegalStateException("Cancelled"))
-                val target = File(surahDir, "ayah_${ayah.numberInSurah.toString().padStart(3, '0')}.mp3")
-                if (!target.exists() || target.length() <= 2048L) {
-                    val audioUrl = "https://cdn.islamic.network/quran/audio/128/$reciterId/${ayah.globalNumber}.mp3"
-                    downloadAndVerifyAudioFile(audioUrl, target, minBytes = 2048L).getOrThrow()
-                }
-                downloadedBytes += target.length()
+            val reciterInfo = IslamicContentProvider.quranReciters.firstOrNull { it.editionId == reciterId }
+            val isFullSurahTemplate = reciterInfo != null &&
+                reciterInfo.ayahCdnBaseUrl.isBlank() &&
+                reciterInfo.surahMp3Template.isNotBlank()
 
-                if (trackProgress) {
-                    _taskState.value = DownloadTaskState(
-                        kind = DownloadTaskKind.QURAN_SURAH_AUDIO,
-                        status = if (pauseRequested) DownloadTaskStatus.PAUSED else DownloadTaskStatus.DOWNLOADING,
-                        currentTitle = "${detail.summary.arabicName} (${idx + 1}/${detail.ayahs.size})",
-                        completedItems = idx + 1,
-                        totalItems = detail.ayahs.size,
-                        downloadedBytes = downloadedBytes
-                    )
+            if (isFullSurahTemplate) {
+                val target = File(surahDir, "surah_full.mp3")
+                val audioUrl = NoorixRepository.resolveAyahAudioUrl(
+                    reciterId = reciterId,
+                    surahNumber = surahNumber,
+                    ayahInSurah = 1,
+                    globalAyahNumber = detail.ayahs.firstOrNull()?.globalNumber ?: 1
+                )
+                if (!target.exists() || target.length() <= 10_000L) {
+                    downloadAndVerifyAudioFile(audioUrl, target, minBytes = 10_000L) { pct, bytes ->
+                        if (trackProgress) {
+                            _taskState.value = DownloadTaskState(
+                                kind = DownloadTaskKind.QURAN_SURAH_AUDIO,
+                                status = if (pauseRequested) DownloadTaskStatus.PAUSED else DownloadTaskStatus.DOWNLOADING,
+                                currentTitle = "${detail.summary.arabicName} ($pct%)",
+                                completedItems = pct,
+                                totalItems = 100,
+                                downloadedBytes = bytes
+                            )
+                        }
+                    }.getOrThrow()
+                }
+                downloadedBytes = target.length()
+            } else {
+                detail.ayahs.forEachIndexed { idx, ayah ->
+                    if (!awaitIfPaused()) return@withContext Result.failure(IllegalStateException("Cancelled"))
+                    val target = File(surahDir, "ayah_${ayah.numberInSurah.toString().padStart(3, '0')}.mp3")
+                    if (!target.exists() || target.length() <= 2048L) {
+                        val audioUrl = NoorixRepository.resolveAyahAudioUrl(
+                            reciterId = reciterId,
+                            surahNumber = surahNumber,
+                            ayahInSurah = ayah.numberInSurah,
+                            globalAyahNumber = ayah.globalNumber,
+                            apiAudioUrl = ayah.audioUrl
+                        )
+                        downloadAndVerifyAudioFile(audioUrl, target, minBytes = 2048L).getOrThrow()
+                    }
+                    downloadedBytes += target.length()
+
+                    if (trackProgress) {
+                        _taskState.value = DownloadTaskState(
+                            kind = DownloadTaskKind.QURAN_SURAH_AUDIO,
+                            status = if (pauseRequested) DownloadTaskStatus.PAUSED else DownloadTaskStatus.DOWNLOADING,
+                            currentTitle = "${detail.summary.arabicName} (${idx + 1}/${detail.ayahs.size})",
+                            completedItems = idx + 1,
+                            totalItems = detail.ayahs.size,
+                            downloadedBytes = downloadedBytes
+                        )
+                    }
                 }
             }
 
@@ -773,7 +821,12 @@ class OfflineDownloadManager(
                             arabicText = a.getString("arabicText"),
                             englishTranslation = a.optString("englishTranslation"),
                             arabicTafsir = a.optString("arabicTafsir"),
-                            audioUrl = "https://cdn.islamic.network/quran/audio/128/$reciterId/$globalNum.mp3",
+                            audioUrl = NoorixRepository.resolveAyahAudioUrl(
+                                reciterId = reciterId,
+                                surahNumber = surahNumber,
+                                ayahInSurah = numInSurah,
+                                globalAyahNumber = globalNum
+                            ),
                             localAudioPath = localPath
                         )
                     )

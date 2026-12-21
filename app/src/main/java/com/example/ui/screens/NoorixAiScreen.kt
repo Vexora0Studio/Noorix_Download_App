@@ -39,6 +39,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddComment
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -85,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.ai.NoorixAiAssistant
+import com.example.data.cloud.V7SavedAiConversation
 import com.example.data.model.AppLanguage
 import com.example.data.model.UserPreferences
 import com.example.data.repository.AiChatMessage
@@ -118,6 +121,18 @@ private val aiSuggestedPrompts = listOf(
         "Explain the obligatory steps and Sunnah of Wudu and Salah clearly."
     ),
     SuggestedPrompt(
+        "اختبار إسلامي تفاعلي",
+        "Islamic Quiz",
+        "اسألني اختباراً تفاعلياً من ٣ أسئلة في السيرة النبوية والقرآن الكريم ثم قيّم إجابتي.",
+        "Quiz me with 3 thoughtful questions on Seerah and Quran knowledge, waiting for my answers."
+    ),
+    SuggestedPrompt(
+        "مفردات عربية قرآنية",
+        "Quranic Vocabulary",
+        "علّمني ٥ مفردات قرآنية مهمة اليوم مع معناها الدقيق وسياقها في الآيات.",
+        "Teach me 5 essential Quranic Arabic vocabulary words today with exact roots and usage."
+    ),
+    SuggestedPrompt(
         "سؤال تعليمي / تقني",
         "Study & Tech help",
         "كيف أنظم جدول مذاكرة فعال للبرمجة والعلوم مع أوقات الصلاة؟",
@@ -139,10 +154,14 @@ fun NoorixAiScreen(
     responseMode: AiResponseMode = AiResponseMode.AUTO,
     selectedModel: String = NoorixAiAssistant.DEFAULT_MODEL,
     aiTelemetry: AiTelemetryState = AiTelemetryState(),
+    savedCloudConversations: List<V7SavedAiConversation> = emptyList(),
+    isSignedIn: Boolean = false,
     onNewSession: () -> Unit = {},
     onSelectSession: (String) -> Unit = {},
     onDeleteSession: (String) -> Unit = {},
     onRenameSession: (String, String) -> Unit = { _, _ -> },
+    onSaveSessionToCloud: (String) -> Unit = {},
+    onDeleteCloudConversation: (String) -> Unit = {},
     onSelectResponseMode: (AiResponseMode) -> Unit = {},
     onSelectModel: (String) -> Unit = {},
     onSendMessage: (String, Bitmap?) -> Unit,
@@ -251,61 +270,129 @@ fun NoorixAiScreen(
     if (showSessionsDialog) {
         AlertDialog(
             onDismissRequest = { showSessionsDialog = false },
-            title = { Text(if (isAr) "المحادثات المحفوظة (${sessions.size})" else "Saved Chats (${sessions.size})") },
+            title = {
+                Text(
+                    if (isAr) "المحادثات (${sessions.size}) • السحابة (${savedCloudConversations.size})"
+                    else "Chats (${sessions.size}) • Cloud (${savedCloudConversations.size})"
+                )
+            },
             text = {
-                if (sessions.isEmpty()) {
-                    Text(if (isAr) "لا توجد محادثات محفوظة بعد." else "No saved conversations yet.")
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.height(260.dp)
-                    ) {
-                        items(sessions, key = { it.id }) { session ->
-                            val isActive = session.id == activeSessionId
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.height(300.dp)
+                ) {
+                    if (sessions.isEmpty() && savedCloudConversations.isEmpty()) {
+                        item {
+                            Text(if (isAr) "لا توجد محادثات محفوظة بعد." else "No saved conversations yet.")
+                        }
+                    }
+                    items(sessions, key = { it.id }) { session ->
+                        val isActive = session.id == activeSessionId
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isActive) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectSession(session.id)
+                                    showSessionsDialog = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = session.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (isAr) "${session.messages.size} رسالة • محلي" else "${session.messages.size} messages • Local",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (isSignedIn && session.messages.isNotEmpty()) {
+                                    IconButton(onClick = { onSaveSessionToCloud(session.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.BookmarkAdd,
+                                            contentDescription = if (isAr) "حفظ في السحابة" else "Save to Cloud",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { renameTargetSession = session }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = if (isAr) "إعادة التسمية" else "Rename Session",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteSession(session.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = if (isAr) "حذف المحادثة" else "Delete Session",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (savedCloudConversations.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (isAr) "المحادثات المحفوظة سحابياً" else "Cloud Saved Favorites",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        items(savedCloudConversations, key = { "cloud_${it.id}" }) { cloudConv ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isActive) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onSelectSession(session.id)
-                                        showSessionsDialog = false
-                                    }
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudDone,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = session.title,
+                                            text = cloudConv.title,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = if (isAr) "${session.messages.size} رسالة" else "${session.messages.size} messages",
+                                            text = cloudConv.modelUsed,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    IconButton(onClick = { renameTargetSession = session }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = if (isAr) "إعادة التسمية" else "Rename Session",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    IconButton(onClick = { onDeleteSession(session.id) }) {
+                                    IconButton(onClick = { onDeleteCloudConversation(cloudConv.id) }) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
-                                            contentDescription = if (isAr) "حذف المحادثة" else "Delete Session",
+                                            contentDescription = if (isAr) "حذف من السحابة" else "Delete Cloud Chat",
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -372,10 +459,10 @@ fun NoorixAiScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        val modelDisplay = if (selectedModel == NoorixAiAssistant.FAST_LITE_MODEL) {
-                            "Gemini 3.5 Lite"
-                        } else {
-                            "Gemini 3.8 Flash"
+                        val modelDisplay = when (selectedModel) {
+                            NoorixAiAssistant.FAST_LITE_MODEL -> "Gemini 3.5 Lite"
+                            NoorixAiAssistant.FALLBACK_FLASH_MODEL -> "Gemini 3.8 Flash"
+                            else -> "Gemini 4 Hydrogen"
                         }
                         Text(
                             text = if (isAr) {
@@ -389,6 +476,20 @@ fun NoorixAiScreen(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSignedIn && messages.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onSaveSessionToCloud(activeSessionId) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("ai_save_cloud_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BookmarkAdd,
+                                contentDescription = if (isAr) "حفظ في السحابة" else "Save to Cloud",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { showSessionsDialog = true },
                         modifier = Modifier

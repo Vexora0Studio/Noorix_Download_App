@@ -1,12 +1,12 @@
 {
-  "name": "Noorix Official Download",
+  "name": "Noorix Official Portal — Vexora Studio",
   "short_name": "Noorix",
-  "description": "الصفحة الرسمية لتحميل تطبيق Noorix (Noorix_Download_App) من تطوير Vexora Studio.",
+  "description": "الموقع الرسمي لبرنامج وتطبيق Noorix v7.0 Green Edition (المصحف التفاعلي، مواقيت الصلاة، منبه الفجر الذكي، مدرب القرآن، وNoorix AI) من تطوير Vexora Studio.",
   "start_url": "/Noorix_Download_App/",
   "scope": "/Noorix_Download_App/",
   "display": "standalone",
-  "background_color": "#F0F9FF",
-  "theme_color": "#0EA5E9",
+  "background_color": "#F6F4EC",
+  "theme_color": "#1B4332",
   "icons": [
     {
       "src": "./assets/noorix-icon.png",

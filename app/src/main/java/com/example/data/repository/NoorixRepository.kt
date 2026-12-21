@@ -31,6 +31,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -89,7 +90,6 @@ class NoorixRepository(private val context: Context) {
         dstOffsetHours: Int = 0,
         isOnline: Boolean = true
     ): Result<PrayerSchedule> = withContext(Dispatchers.IO) {
-        val safeDst = dstOffsetHours.coerceIn(-1, 1)
         if (isOnline) {
             try {
                 val timestampSeconds = System.currentTimeMillis() / 1000L
@@ -109,7 +109,7 @@ class NoorixRepository(private val context: Context) {
                     latitude = latitude,
                     longitude = longitude,
                     methodId = methodId,
-                    dstOffsetHours = safeDst,
+                    dstOffsetHours = 0,
                     isFromCache = false
                 )
                 savePrayerCache(data, locationLabel, latitude, longitude, methodId, asrSchoolId)
@@ -120,7 +120,7 @@ class NoorixRepository(private val context: Context) {
         }
 
         // Offline or network error: check exact matching cache for today first, else compute locally
-        val cached = loadMatchingPrayerCache(latitude, longitude, methodId, asrSchoolId, safeDst)
+        val cached = loadMatchingPrayerCache(latitude, longitude, methodId, asrSchoolId, 0)
         if (cached != null) {
             Result.success(cached)
         } else {
@@ -129,14 +129,10 @@ class NoorixRepository(private val context: Context) {
                 longitude = longitude,
                 locationLabel = locationLabel,
                 methodId = methodId,
-                asrSchoolId = asrSchoolId
+                asrSchoolId = asrSchoolId,
+                dstOffsetHours = 0
             )
-            val shifted = if (safeDst != 0) {
-                localCalculated.copy(entries = shiftTimeEntriesByHours(localCalculated.entries, safeDst))
-            } else {
-                localCalculated
-            }
-            Result.success(shifted)
+            Result.success(localCalculated)
         }
     }
 
@@ -147,7 +143,6 @@ class NoorixRepository(private val context: Context) {
         asrSchoolId: Int = 0,
         dstOffsetHours: Int = 0
     ): Result<PrayerSchedule> = withContext(Dispatchers.IO) {
-        val safeDst = dstOffsetHours.coerceIn(-1, 1)
         try {
             val response = alAdhanApi.getTimingsByCity(
                 city = city.trim(),
@@ -167,7 +162,7 @@ class NoorixRepository(private val context: Context) {
                 latitude = resolvedLat,
                 longitude = resolvedLng,
                 methodId = methodId,
-                dstOffsetHours = safeDst,
+                dstOffsetHours = 0,
                 isFromCache = false
             )
             if (resolvedLat != 0.0 || resolvedLng != 0.0) {
@@ -250,7 +245,12 @@ class NoorixRepository(private val context: Context) {
         }
 
         try {
-            val editions = "quran-uthmani,en.sahih,ar.muyassar,$reciterId"
+            val isAlQuranAudioEd = reciterId in alQuranCloudAudioEditions
+            val editions = if (isAlQuranAudioEd) {
+                "quran-uthmani,en.sahih,ar.muyassar,$reciterId"
+            } else {
+                "quran-uthmani,en.sahih,ar.muyassar"
+            }
             val response = alQuranApi.getSurahWithEditions(surahNumber, editions)
             val detail = mapSurahEditions(response, reciterId)
                 ?: return@withContext Result.failure(IllegalStateException("Empty or incomplete Surah response"))
@@ -285,8 +285,13 @@ class NoorixRepository(private val context: Context) {
         val ayahs = arabicEd.ayahs.mapIndexed { idx, ar ->
             val enText = englishEd?.ayahs?.getOrNull(idx)?.text.orEmpty()
             val tafsirText = tafsirEd?.ayahs?.getOrNull(idx)?.text.orEmpty()
-            val audioUrl = audioEd?.ayahs?.getOrNull(idx)?.audio
-                ?: "https://cdn.islamic.network/quran/audio/128/$reciterId/${ar.number}.mp3"
+            val audioUrl = resolveAyahAudioUrl(
+                reciterId = reciterId,
+                surahNumber = arabicEd.number,
+                ayahInSurah = ar.numberInSurah,
+                globalAyahNumber = ar.number,
+                apiAudioUrl = audioEd?.ayahs?.getOrNull(idx)?.audio
+            )
             val localFile = downloadManager.getLocalAyahAudioFile(reciterId, arabicEd.number, ar.numberInSurah)
             val localPath = if (localFile.exists() && localFile.length() > 2048L) localFile.absolutePath else null
 
@@ -451,6 +456,8 @@ class NoorixRepository(private val context: Context) {
         dstOffsetHours: Int = 0,
         isFromCache: Boolean
     ): PrayerSchedule {
+        val scheduleTimezone = data.meta?.timezone.orEmpty().trim()
+        val resolvedTimeZone = OfflinePrayerCalculator.resolveTimeZone(scheduleTimezone)
         val t = data.timings
         val pairs = listOf(
             PrayerName.FAJR to cleanTime(t.fajr),
@@ -460,18 +467,13 @@ class NoorixRepository(private val context: Context) {
             PrayerName.MAGHRIB to cleanTime(t.maghrib),
             PrayerName.ISHA to cleanTime(t.isha)
         )
-        val baseEntries = pairs.map { (prayer, time24) ->
+        val entries = pairs.map { (prayer, time24) ->
             PrayerTimeEntry(
                 prayer = prayer,
                 time24 = time24,
                 timeFormatted = formatTime12h(time24),
-                epochMillisToday = parseTodayEpoch(time24)
+                epochMillisToday = parseTodayEpoch(time24, resolvedTimeZone)
             )
-        }
-        val entries = if (dstOffsetHours != 0) {
-            shiftTimeEntriesByHours(baseEntries, dstOffsetHours)
-        } else {
-            baseEntries
         }
         val h = data.date.hijri
         val hijriEn = "${h.weekday.en}, ${h.day} ${h.month.en} ${h.year} AH"
@@ -485,7 +487,8 @@ class NoorixRepository(private val context: Context) {
             hijriDateEn = hijriEn,
             hijriDateAr = hijriAr,
             entries = entries,
-            isFromCache = isFromCache
+            isFromCache = isFromCache,
+            timezone = scheduleTimezone
         )
     }
 
@@ -508,12 +511,15 @@ class NoorixRepository(private val context: Context) {
         }
     }
 
-    private fun parseTodayEpoch(time24: String): Long {
+    private fun parseTodayEpoch(
+        time24: String,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Long {
         return try {
             val parts = time24.split(":")
             val hour = parts[0].toInt()
             val minute = parts[1].toInt()
-            Calendar.getInstance().apply {
+            Calendar.getInstance(timeZone).apply {
                 set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, minute)
                 set(Calendar.SECOND, 0)
@@ -580,7 +586,7 @@ class NoorixRepository(private val context: Context) {
                 latitude = latitude,
                 longitude = longitude,
                 methodId = methodId,
-                dstOffsetHours = dstOffsetHours,
+                dstOffsetHours = 0,
                 isFromCache = true
             )
         } catch (_: Exception) {
@@ -708,10 +714,95 @@ class NoorixRepository(private val context: Context) {
             }
         }
 
+        private val alQuranCloudAudioEditions = setOf(
+            "ar.alafasy",
+            "ar.husary",
+            "ar.minshawi",
+            "ar.mahermuaiqly",
+            "ar.ahmedajamy"
+        )
+
+        fun resolveAyahAudioUrl(
+            reciterId: String,
+            surahNumber: Int,
+            ayahInSurah: Int,
+            globalAyahNumber: Int,
+            apiAudioUrl: String? = null
+        ): String {
+            val reciter = IslamicContentProvider.quranReciters.firstOrNull { it.editionId == reciterId }
+            if (reciter != null) {
+                val useEveryayahPrimary = reciter.everyayahDir.isNotBlank() &&
+                    (reciter.ayahCdnBaseUrl.isBlank() || reciter.ayahCdnBaseUrl.contains("everyayah.com", ignoreCase = true))
+                if (useEveryayahPrimary) {
+                    val sss = surahNumber.toString().padStart(3, '0')
+                    val aaa = ayahInSurah.toString().padStart(3, '0')
+                    return "https://everyayah.com/data/${reciter.everyayahDir.trim('/')}/$sss$aaa.mp3"
+                }
+                if (reciter.ayahCdnBaseUrl.contains("everyayah.com", ignoreCase = true)) {
+                    val sss = surahNumber.toString().padStart(3, '0')
+                    val aaa = ayahInSurah.toString().padStart(3, '0')
+                    return "${reciter.ayahCdnBaseUrl.trimEnd('/')}/$sss$aaa.mp3"
+                }
+                if (reciter.ayahCdnBaseUrl.isBlank() && reciter.surahMp3Template.isNotBlank()) {
+                    val sss = surahNumber.toString().padStart(3, '0')
+                    return reciter.surahMp3Template.replace("{SSS}", sss)
+                }
+                if (!apiAudioUrl.isNullOrBlank() && apiAudioUrl.contains(reciterId)) {
+                    return apiAudioUrl
+                }
+                if (reciter.ayahCdnBaseUrl.isNotBlank()) {
+                    return "${reciter.ayahCdnBaseUrl.trimEnd('/')}/$globalAyahNumber.mp3"
+                }
+            }
+            if (!apiAudioUrl.isNullOrBlank()) return apiAudioUrl
+            return "https://cdn.islamic.network/quran/audio/128/$reciterId/$globalAyahNumber.mp3"
+        }
+
+        data class JuzRangeInfo(
+            val juzNumber: Int,
+            val startSurah: Int,
+            val endSurah: Int,
+            val nameAr: String,
+            val nameEn: String
+        )
+
         private val juzStartSurahs = intArrayOf(
             1, 2, 2, 3, 4, 4, 5, 6, 7, 8,
             9, 11, 12, 15, 17, 18, 21, 23, 25, 27,
             29, 33, 36, 39, 41, 46, 51, 58, 67, 78
+        )
+
+        val juzRanges: List<JuzRangeInfo> = listOf(
+            JuzRangeInfo(1, 1, 2, "الم", "Alif-Lam-Mim"),
+            JuzRangeInfo(2, 2, 2, "سيقول", "Sayaqul"),
+            JuzRangeInfo(3, 2, 3, "تلك الرسل", "Tilkal-Rusul"),
+            JuzRangeInfo(4, 3, 4, "لن تنالوا", "Lan Tanalu"),
+            JuzRangeInfo(5, 4, 4, "والمحصنات", "Wal-Muhsanat"),
+            JuzRangeInfo(6, 4, 5, "لا يحب الله", "La Yuhibbullahu"),
+            JuzRangeInfo(7, 5, 6, "وإذا سمعوا", "Wa Idha Sami'u"),
+            JuzRangeInfo(8, 6, 7, "ولو أننا", "Wa Law Annana"),
+            JuzRangeInfo(9, 7, 8, "قال الملأ", "Qalal-Mala'u"),
+            JuzRangeInfo(10, 8, 9, "واعلموا", "Wa'lamu"),
+            JuzRangeInfo(11, 9, 11, "يعتذرون", "Ya'tadhiruna"),
+            JuzRangeInfo(12, 11, 12, "وما من دابة", "Wa Ma Min Dabbah"),
+            JuzRangeInfo(13, 12, 14, "وما أبرئ", "Wa Ma Ubarri'u"),
+            JuzRangeInfo(14, 15, 16, "ربما", "Rubama"),
+            JuzRangeInfo(15, 17, 18, "سبحان الذي", "Subhanalladhi"),
+            JuzRangeInfo(16, 18, 20, "قال ألم", "Qala Alam"),
+            JuzRangeInfo(17, 21, 22, "اقترب للناس", "Iqtaraba"),
+            JuzRangeInfo(18, 23, 25, "قد أفلح", "Qad Aflaha"),
+            JuzRangeInfo(19, 25, 27, "وقال الذين", "Wa Qalalladhina"),
+            JuzRangeInfo(20, 27, 29, "أمن خلق", "Amman Khalaqa"),
+            JuzRangeInfo(21, 29, 33, "اتل ما أوحي", "Utlu Ma Uhiya"),
+            JuzRangeInfo(22, 33, 36, "ومن يقنت", "Wa Man Yaqnut"),
+            JuzRangeInfo(23, 36, 39, "وما لي", "Wa Ma Liya"),
+            JuzRangeInfo(24, 39, 41, "فمن أظلم", "Faman Azlamu"),
+            JuzRangeInfo(25, 41, 45, "إليه يرد", "Ilayhi Yuraddu"),
+            JuzRangeInfo(26, 46, 51, "حم", "Ha-Mim"),
+            JuzRangeInfo(27, 51, 57, "قال فما خطبكم", "Qala Fama Khatbukum"),
+            JuzRangeInfo(28, 58, 66, "قد سمع الله", "Qad Sami'allahu"),
+            JuzRangeInfo(29, 67, 77, "تبارك الذي", "Tabarakalladhi"),
+            JuzRangeInfo(30, 78, 114, "عمّ", "Amma")
         )
 
         /**

@@ -1,13 +1,16 @@
 package com.example
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         consumeAdhanIntent(intent)
+        requestExactAlarmPermissionOnce()
 
         setContent {
             val viewModel: NoorixViewModel = viewModel()
@@ -98,6 +102,33 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    private fun requestExactAlarmPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val prefs = getSharedPreferences(PREFS_EXACT_ALARM_PROMPT, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_EXACT_ALARM_ASKED, false)) return
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val canSchedule = try {
+            alarmManager.canScheduleExactAlarms()
+        } catch (_: Exception) {
+            return
+        }
+        if (canSchedule) return
+        try {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            prefs.edit().putBoolean(KEY_EXACT_ALARM_ASKED, true).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    companion object {
+        private const val PREFS_EXACT_ALARM_PROMPT = "noorix_exact_alarm_prompt"
+        private const val KEY_EXACT_ALARM_ASKED = "exact_alarm_permission_asked"
     }
 }
 

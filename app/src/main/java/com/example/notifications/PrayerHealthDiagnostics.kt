@@ -55,7 +55,8 @@ object PrayerHealthDiagnostics {
                     locationLabel = preferences.customLocationLabel,
                     methodId = preferences.calculationMethodId,
                     asrSchoolId = preferences.asrSchoolId,
-                    dstOffsetHours = preferences.dstOffsetHours
+                    dstOffsetHours = 0,
+                    timezone = schedule?.timezone.orEmpty()
                 )
                 computed.entries.count { it.prayer in PrayerName.fiveDailyPrayers } == 5
             } catch (_: Exception) {

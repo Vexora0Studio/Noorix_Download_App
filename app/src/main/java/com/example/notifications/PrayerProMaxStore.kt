@@ -130,6 +130,7 @@ class PrayerProMaxStore(context: Context) {
                     put("gregorianDate", schedule.gregorianDate)
                     put("hijriDateEn", schedule.hijriDateEn)
                     put("hijriDateAr", schedule.hijriDateAr)
+                    put("timezone", schedule.timezone)
                     put("savedAtMillis", System.currentTimeMillis())
                     put("entries", arr)
                 }
@@ -168,7 +169,8 @@ class PrayerProMaxStore(context: Context) {
                     hijriDateAr = root.optString("hijriDateAr", ""),
                     entries = entries,
                     isFromCache = true,
-                    isCalculatedOffline = true
+                    isCalculatedOffline = true,
+                    timezone = root.optString("timezone", "")
                 )
             } catch (_: Exception) {
                 null

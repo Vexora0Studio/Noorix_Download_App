@@ -95,7 +95,9 @@ fun HadithSunnahScreen(
                 appendLine(hadith.englishTranslation)
             }
             appendLine()
-            append("$bookName (#${hadith.referenceNumber}) • ${if (isAr) hadith.grade.titleAr else hadith.grade.titleEn}")
+            val gradeLabel = if (isAr) hadith.grade.titleAr else hadith.grade.titleEn
+            val gradeText = if (hadith.gradeSource.isNotBlank()) "$gradeLabel • ${hadith.gradeSource}" else gradeLabel
+            append("$bookName (#${hadith.referenceNumber}) • $gradeText")
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -170,7 +172,13 @@ fun HadithSunnahScreen(
                     )
                     Surface(shape = RoundedCornerShape(50), color = Color(0xFF10B981).copy(alpha = 0.16f)) {
                         Text(
-                            text = if (isAr) dailyHadith.grade.titleAr else dailyHadith.grade.titleEn,
+                            text = buildString {
+                                append(if (isAr) dailyHadith.grade.titleAr else dailyHadith.grade.titleEn)
+                                if (dailyHadith.gradeSource.isNotBlank()) {
+                                    append(" • ")
+                                    append(dailyHadith.gradeSource)
+                                }
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF047857),
@@ -326,7 +334,13 @@ fun HadithSunnahScreen(
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = if (isAr) hadith.grade.titleAr else hadith.grade.titleEn,
+                                text = buildString {
+                                    append(if (isAr) hadith.grade.titleAr else hadith.grade.titleEn)
+                                    if (hadith.gradeSource.isNotBlank()) {
+                                        append(" • ")
+                                        append(hadith.gradeSource)
+                                    }
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (hadith.grade == HadithGrade.SAHIH) Color(0xFF047857) else MaterialTheme.colorScheme.primary

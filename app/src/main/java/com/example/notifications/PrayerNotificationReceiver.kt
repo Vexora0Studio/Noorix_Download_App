@@ -352,14 +352,23 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
 
         suspend fun rescheduleWithLatestPrefs(context: Context) {
             val prefs = PreferencesRepository(context).preferencesFlow.first()
-            val proMaxSettings = PrayerProMaxStore(context).loadSettings()
+            val proMaxStore = PrayerProMaxStore(context)
+            val proMaxSettings = proMaxStore.loadSettings()
+            val backupTimezone = proMaxStore.loadOfflineScheduleBackup()
+                ?.takeIf {
+                    kotlin.math.abs(it.latitude - prefs.latitude) < 0.05 &&
+                        kotlin.math.abs(it.longitude - prefs.longitude) < 0.05
+                }
+                ?.timezone
+                .orEmpty()
             val nextSchedule = OfflinePrayerCalculator.calculateSchedule(
                 latitude = prefs.latitude,
                 longitude = prefs.longitude,
                 locationLabel = prefs.customLocationLabel,
                 methodId = prefs.calculationMethodId,
                 asrSchoolId = prefs.asrSchoolId,
-                dstOffsetHours = prefs.dstOffsetHours
+                dstOffsetHours = 0,
+                timezone = backupTimezone
             )
             PrayerNotificationScheduler(context).schedulePrayerReminders(
                 schedule = nextSchedule,
@@ -367,7 +376,7 @@ class PrayerNotificationReceiver : BroadcastReceiver() {
                 adhanPerPrayer = prefs.prayerAdhanEnabled,
                 language = prefs.language,
                 proMaxSettings = proMaxSettings,
-                dstOffsetHours = prefs.dstOffsetHours
+                dstOffsetHours = 0
             )
             com.example.fajralarm.FajrAlarmScheduler.rescheduleAllWithLatestPrefs(context)
         }

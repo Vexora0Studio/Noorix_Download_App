@@ -39,7 +39,8 @@ data class PrayerSchedule(
     val hijriDateAr: String,
     val entries: List<PrayerTimeEntry>,
     val isFromCache: Boolean = false,
-    val isCalculatedOffline: Boolean = false
+    val isCalculatedOffline: Boolean = false,
+    val timezone: String = ""
 )
 
 data class CityPreset(
@@ -68,10 +69,49 @@ data class AdhanVoice(
     val audioUrl: String
 )
 
+enum class AppThemeMode(val code: String) {
+    LIGHT("light"),
+    DARK("dark"),
+    AUTO("auto")
+}
+
+enum class ReadingPalette(val code: String, val labelEn: String, val labelAr: String) {
+    DEFAULT("default", "Default", "افتراضي"),
+    WARM_NIGHT("warm_night", "Warm Night", "ليل دافئ"),
+    MUTED_DAY("muted_day", "Muted Day", "نهار هادئ"),
+    SEPIA_READING("sepia_reading", "Sepia Reading", "سيبيا للقراءة")
+}
+
+enum class ArabicFontChoice(val code: String, val labelEn: String, val labelAr: String) {
+    CAIRO("cairo", "Cairo", "القاهرة (Cairo)"),
+    AMIRI("amiri", "Amiri (Classical Naskh)", "الأميري (Amiri)"),
+    TAJAWAL("tajawal", "Tajawal (Clean Modern)", "تجوال (Tajawal)"),
+    SYSTEM("system", "Device System Font", "خط النظام")
+}
+
+val DEFAULT_HOME_SECTION_ORDER: List<String> = listOf(
+    "greeting",
+    "location",
+    "prayers",
+    "tasks",
+    "quran",
+    "adhkar",
+    "reminder",
+    "noorix_center",
+    "ecosystem"
+)
+
 data class QuranReciter(
     val editionId: String,
     val nameEn: String,
-    val nameAr: String
+    val nameAr: String,
+    val styleEn: String = "Murattal",
+    val styleAr: String = "مرتل",
+    val countryEn: String = "",
+    val countryAr: String = "",
+    val ayahCdnBaseUrl: String = "https://cdn.islamic.network/quran/audio/128",
+    val surahMp3Template: String = "",
+    val everyayahDir: String = ""
 )
 
 data class SurahSummary(
@@ -218,6 +258,20 @@ enum class AsrSchool(val id: Int, val nameEn: String, val nameAr: String) {
 data class UserPreferences(
     val language: AppLanguage = AppLanguage.ARABIC,
     val darkTheme: Boolean = false,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
+    val arabicFontChoice: ArabicFontChoice = ArabicFontChoice.CAIRO,
+    val fontScaleMultiplier: Float = 1.0f,
+    val highContrastEnabled: Boolean = false,
+    val reduceMotionEnabled: Boolean = false,
+    val largeButtonsEnabled: Boolean = false,
+    val visualEffectsEnabled: Boolean = true,
+    val easyModeEnabled: Boolean = false,
+    val childModeEnabled: Boolean = false,
+    val homeSectionOrder: List<String> = DEFAULT_HOME_SECTION_ORDER,
+    val hiddenHomeSections: Set<String> = emptySet(),
+    val favoriteReciterIds: Set<String> = emptySet(),
+    val lastAudioSurahNumber: Int = 1,
+    val lastAudioPositionMs: Int = 0,
     val useAutoLocation: Boolean = true,
     val selectedCityId: String = "makkah",
     val customLocationLabel: String = "مكة المكرمة، السعودية",
@@ -252,7 +306,8 @@ data class UserPreferences(
     val lastSyncedEpochMillis: Long = 0L,
     val githubReleaseRepo: String = "vexora0studio/Noorix_Download_App",
     val dstOffsetHours: Int = 0,
-    val nightComfortReader: Boolean = false
+    val nightComfortReader: Boolean = false,
+    val readingPalette: ReadingPalette = ReadingPalette.DEFAULT
 )
 
 enum class DownloadTaskStatus {

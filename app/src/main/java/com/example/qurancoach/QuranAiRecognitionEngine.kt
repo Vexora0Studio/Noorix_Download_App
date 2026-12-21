@@ -130,7 +130,8 @@ object QuranAiRecognitionEngine {
             }
             return RecitationAlignmentSnapshot(
                 evaluations = evals,
-                cursorWordIndex = 0
+                cursorWordIndex = 0,
+                confirmedAyahNumber = tokens.first().ayahNumber
             )
         }
 
@@ -143,6 +144,9 @@ object QuranAiRecognitionEngine {
         var expIdx = 0
         var spkIdx = 0
         var lastMatchedExpectedIdx = -1
+        var confirmedAyahNumber = tokens.first().ayahNumber
+        var lastMatchedAyahNumber = -1
+        var matchedAyahStreak = 0
 
         fun confidenceForSpoken(index: Int): Float {
             return wordConfidences.getOrNull(index)?.coerceIn(0f, 1f)
@@ -170,6 +174,16 @@ object QuranAiRecognitionEngine {
                     confidenceScore = conf
                 )
                 lastMatchedExpectedIdx = expIdx
+                val matchedAyah = expected.ayahNumber
+                if (matchedAyah == lastMatchedAyahNumber) {
+                    matchedAyahStreak++
+                } else {
+                    lastMatchedAyahNumber = matchedAyah
+                    matchedAyahStreak = 1
+                }
+                if (matchedAyah != confirmedAyahNumber && matchedAyahStreak >= 2) {
+                    confirmedAyahNumber = matchedAyah
+                }
                 expIdx++
                 spkIdx++
                 continue
@@ -199,7 +213,9 @@ object QuranAiRecognitionEngine {
             // 3. Lookahead in expected tokens (did the user skip 1..3 expected words? -> MISSING)
             var skippedMatchExpIdx = -1
             val expLookLimit = min(tokens.lastIndex, expIdx + 3)
+            val maxLookAyah = tokens[expIdx].ayahNumber + 1
             for (lookExp in (expIdx + 1)..expLookLimit) {
+                if (tokens[lookExp].ayahNumber > maxLookAyah) break
                 if (isWordMatch(tokens[lookExp].normalizedWord, spokenNorm)) {
                     skippedMatchExpIdx = lookExp
                     break
@@ -330,7 +346,8 @@ object QuranAiRecognitionEngine {
             missingCount = missingCount,
             uncertainCount = uncertainCount,
             accuracyPct = accuracyPct,
-            cursorWordIndex = cursorIdx
+            cursorWordIndex = cursorIdx,
+            confirmedAyahNumber = confirmedAyahNumber
         )
     }
 

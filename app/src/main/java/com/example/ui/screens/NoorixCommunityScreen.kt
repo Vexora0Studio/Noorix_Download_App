@@ -206,7 +206,31 @@ fun NoorixCommunityScreen(
             }
         }
 
-        if (!authState.isSignedIn) {
+        if (preferences.childModeEnabled) {
+            item {
+                GlassCard(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.testTag("community_child_mode_guard")
+                ) {
+                    Text(
+                        text = if (isAr) "وضع الأطفال مفعّل — المجتمع التفاعلي محمي" else "Child Mode Active — Community Locked",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isAr) {
+                            "تم إيقاف النشر والتعليق في المجتمع العام لحماية الأطفال. يمكن للأطفال الاستمتاع بقسم الألعاب والقرآن والأكاديمية بأمان."
+                        } else {
+                            "Public social posting and commenting are locked while Child Mode is enabled. Kids can safely learn in Quran, Academy, and Games."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else if (!authState.isSignedIn) {
             item {
                 GlassCard(
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)

@@ -87,10 +87,13 @@
       "description": "Global Noorix AI and platform feature configuration.",
       "type": "object",
       "properties": {
-        "defaultModel": { "type": "string", "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite"] },
+        "defaultModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"] },
         "maxRequestsPerMinute": { "type": "integer" },
         "communityEnabled": { "type": "boolean" },
         "maintenanceMode": { "type": "boolean" },
+        "ramadanSectionEnabled": { "type": "boolean" },
+        "ramadanBannerMessageAr": { "type": "string" },
+        "ramadanBannerMessageEn": { "type": "string" },
         "bannerMessageAr": { "type": "string" },
         "bannerMessageEn": { "type": "string" },
         "updatedBy": { "type": "string" },
@@ -98,6 +101,34 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["defaultModel", "maxRequestsPerMinute", "communityEnabled", "maintenanceMode", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "V7StateSnapshot": {
+      "title": "V7StateSnapshot",
+      "description": "Owner-scoped synced JSON snapshot for Noorix V7 Quran progress, memorization, favorites, prayer settings, and user preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "payloadJson": { "type": "string" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "payloadJson", "version", "createdAt", "updatedAt"]
+    },
+    "AiConversationSnapshot": {
+      "title": "AiConversationSnapshot",
+      "description": "Owner-scoped saved or favorited Noorix AI conversation snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "messagesJson": { "type": "string" },
+        "isFavorite": { "type": "boolean" },
+        "modelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "messagesJson", "isFavorite", "modelUsed", "createdAt", "updatedAt"]
     },
     "AppReleaseEntry": {
       "title": "AppReleaseEntry",
@@ -205,6 +236,14 @@
     "/users/{userId}/life_logs/{logId}": {
       "schema": { "$ref": "#/entities/DailyLifeLog" },
       "description": "Daily Islamic Life progress snapshots owned by the user."
+    },
+    "/users/{userId}/v7_state/{stateId}": {
+      "schema": { "$ref": "#/entities/V7StateSnapshot" },
+      "description": "Owner-only Noorix V7 state snapshots (quran_progress, memorization, favorites, prayer_settings, user_settings)."
+    },
+    "/users/{userId}/ai_conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversationSnapshot" },
+      "description": "Owner-only saved and favorite Noorix AI conversation threads."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminGrant" },

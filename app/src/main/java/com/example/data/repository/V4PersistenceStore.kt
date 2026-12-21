@@ -349,12 +349,15 @@ class V4PersistenceStore(private val context: Context) {
     // ---------------- AI Model Selection & Telemetry ----------------
 
     fun loadSelectedAiModel(): String {
-        if (!aiConfigFile.exists()) return "gemini-3.8-flash"
+        if (!aiConfigFile.exists()) return "gemini-4-hydrogen"
         return try {
-            val raw = JSONObject(aiConfigFile.readText()).optString("selectedModel", "gemini-3.8-flash")
-            if (raw == "gemini-3.5-flash-lite") raw else "gemini-3.8-flash"
+            val raw = JSONObject(aiConfigFile.readText()).optString("selectedModel", "gemini-4-hydrogen")
+            when (raw) {
+                "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen" -> raw
+                else -> "gemini-4-hydrogen"
+            }
         } catch (_: Exception) {
-            "gemini-3.8-flash"
+            "gemini-4-hydrogen"
         }
     }
 

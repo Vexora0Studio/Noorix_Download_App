@@ -28,13 +28,21 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 val v3Store = com.example.data.repository.V3PersistenceStore(context)
                 val v4Store = com.example.data.repository.V4PersistenceStore(context)
 
+                val backupTimezone = PrayerProMaxStore(context).loadOfflineScheduleBackup()
+                    ?.takeIf {
+                        kotlin.math.abs(it.latitude - prefs.latitude) < 0.05 &&
+                            kotlin.math.abs(it.longitude - prefs.longitude) < 0.05
+                    }
+                    ?.timezone
+                    .orEmpty()
                 val schedule = OfflinePrayerCalculator.calculateSchedule(
                     latitude = prefs.latitude,
                     longitude = prefs.longitude,
                     locationLabel = prefs.customLocationLabel,
                     methodId = prefs.calculationMethodId,
                     asrSchoolId = prefs.asrSchoolId,
-                    dstOffsetHours = prefs.dstOffsetHours
+                    dstOffsetHours = 0,
+                    timezone = backupTimezone
                 )
                 val smart = v4Store.loadSmartNotificationSettings()
                 val dailySnapshot = v2Store.loadDailyTasks()
@@ -47,7 +55,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                     adhanPerPrayer = prefs.prayerAdhanEnabled,
                     language = prefs.language,
                     proMaxSettings = proMaxSettings,
-                    dstOffsetHours = prefs.dstOffsetHours
+                    dstOffsetHours = 0
                 )
                 scheduler.scheduleAdhkarReminders(
                     enabled = prefs.adhkarRemindersEnabled && smart.adhkarEnabled,

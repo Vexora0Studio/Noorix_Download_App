@@ -70,7 +70,8 @@ data class RecitationAlignmentSnapshot(
     val missingCount: Int = 0,
     val uncertainCount: Int = 0,
     val accuracyPct: Int = 0,
-    val cursorWordIndex: Int = 0
+    val cursorWordIndex: Int = 0,
+    val confirmedAyahNumber: Int = 0
 )
 
 data class SurahDetectionMatch(

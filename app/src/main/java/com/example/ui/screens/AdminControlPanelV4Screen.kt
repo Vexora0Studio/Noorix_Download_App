@@ -93,8 +93,8 @@ fun AdminControlPanelV4Screen(
     var activeSection by remember { mutableStateOf(AdminSection.OVERVIEW) }
 
     var draftConfig by remember(cloudAiConfig) { mutableStateOf(cloudAiConfig) }
-    var releaseVersionName by remember { mutableStateOf("6.2") }
-    var releaseVersionCode by remember { mutableStateOf("8") }
+    var releaseVersionName by remember { mutableStateOf("7.0") }
+    var releaseVersionCode by remember { mutableStateOf("9") }
     var releaseTitleAr by remember { mutableStateOf("") }
     var releaseTitleEn by remember { mutableStateOf("") }
     var releaseNotesAr by remember { mutableStateOf("") }
@@ -137,7 +137,7 @@ fun AdminControlPanelV4Screen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isAr) "لوحة تحكم المسؤول V4" else "Admin Control Panel V4",
+                        text = if (isAr) "لوحة تحكم المسؤول V7" else "Admin Control Panel V7",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -236,7 +236,7 @@ fun AdminControlPanelV4Screen(
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            val pendingReports = adminState.reports.count { it.status == "pending" }
+                            val pendingReports = adminState.reports.count { it.status == "pending" || it.status == "open" }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -311,7 +311,11 @@ fun AdminControlPanelV4Screen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(NoorixAiAssistant.DEFAULT_MODEL, NoorixAiAssistant.FAST_LITE_MODEL).forEach { m ->
+                                listOf(
+                                    NoorixAiAssistant.DEFAULT_MODEL,
+                                    NoorixAiAssistant.FALLBACK_FLASH_MODEL,
+                                    NoorixAiAssistant.FAST_LITE_MODEL
+                                ).forEach { m ->
                                     FilterChip(
                                         selected = draftConfig.defaultModel == m,
                                         onClick = { draftConfig = draftConfig.copy(defaultModel = m) },
@@ -336,12 +340,38 @@ fun AdminControlPanelV4Screen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text(if (isAr) "إظهار قسم رمضان في الرئيسية" else "Show Ramadan Section on Home")
+                                Switch(
+                                    checked = draftConfig.ramadanSectionEnabled,
+                                    onCheckedChange = { draftConfig = draftConfig.copy(ramadanSectionEnabled = it) },
+                                    modifier = Modifier.testTag("admin_ramadan_toggle_switch")
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(if (isAr) "وضع الصيانة" else "Maintenance Mode")
                                 Switch(
                                     checked = draftConfig.maintenanceMode,
                                     onCheckedChange = { draftConfig = draftConfig.copy(maintenanceMode = it) }
                                 )
                             }
+                            OutlinedTextField(
+                                value = draftConfig.ramadanBannerMessageAr,
+                                onValueChange = { draftConfig = draftConfig.copy(ramadanBannerMessageAr = it.take(180)) },
+                                label = { Text(if (isAr) "رسالة رمضان المخصصة (عربي)" else "Ramadan Banner (AR)") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = draftConfig.ramadanBannerMessageEn,
+                                onValueChange = { draftConfig = draftConfig.copy(ramadanBannerMessageEn = it.take(180)) },
+                                label = { Text(if (isAr) "رسالة رمضان المخصصة (إنجليزي)" else "Ramadan Banner (EN)") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
                                 value = draftConfig.bannerMessageAr,
                                 onValueChange = { draftConfig = draftConfig.copy(bannerMessageAr = it.take(180)) },
@@ -462,7 +492,7 @@ fun AdminControlPanelV4Screen(
                                 text = "${if (isAr) "المنشور:" else "Post:"} ${report.targetPostId} — ${report.reason}",
                                 style = MaterialTheme.typography.bodySmall
                             )
-                            if (report.status == "pending") {
+                            if (report.status == "pending" || report.status == "open") {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
@@ -489,7 +519,7 @@ fun AdminControlPanelV4Screen(
                             )
                             Text(text = post.body, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             Spacer(modifier = Modifier.height(6.dp))
-                            val nextStatus = if (post.status == "hidden") "published" else "hidden"
+                            val nextStatus = if (post.status == "hidden") "approved" else "hidden"
                             OutlinedButton(onClick = { onSetPostStatus(post.id, nextStatus) }) {
                                 Text(
                                     if (nextStatus == "hidden") {

@@ -40,13 +40,13 @@ import java.util.Calendar
 class NoorixV2Test {
 
     @Test
-    fun versionMetadataMatchesNoorixV62() {
-        assertEquals("6.2", BuildConfig.VERSION_NAME)
-        assertEquals(8, BuildConfig.VERSION_CODE)
+    fun versionMetadataMatchesNoorixV70() {
+        assertEquals("7.0", BuildConfig.VERSION_NAME)
+        assertEquals(9, BuildConfig.VERSION_CODE)
         assertEquals("com.aistudio.noorix.vxmzpk", BuildConfig.APPLICATION_ID)
-        assertEquals("6.2", AppVersionRegistry.releases.first().versionName)
-        assertEquals(8, AppVersionRegistry.releases.first().versionCode)
-        assertTrue(AppVersionRegistry.releases.size >= 7)
+        assertEquals("7.0", AppVersionRegistry.releases.first().versionName)
+        assertEquals(9, AppVersionRegistry.releases.first().versionCode)
+        assertTrue(AppVersionRegistry.releases.size >= 8)
     }
 
     @Test

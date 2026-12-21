@@ -58,7 +58,8 @@ class PrayerNotificationScheduler(private val context: Context) {
             locationLabel = schedule.locationLabel,
             methodId = schedule.calculationMethodId,
             asrSchoolId = 0,
-            dstOffsetHours = dstOffsetHours
+            dstOffsetHours = 0,
+            timezone = schedule.timezone
         )
 
         PrayerName.fiveDailyPrayers.forEachIndexed { index, prayer ->
@@ -181,7 +182,7 @@ class PrayerNotificationScheduler(private val context: Context) {
                 val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
                 alarmManager.setAlarmClock(info, operation)
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
             }
         } catch (_: SecurityException) {
             try {

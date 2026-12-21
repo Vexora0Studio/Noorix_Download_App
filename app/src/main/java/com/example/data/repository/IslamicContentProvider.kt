@@ -84,11 +84,231 @@ object IslamicContentProvider {
     )
 
     val quranReciters = listOf(
-        QuranReciter("ar.alafasy", "Mishary Rashid Alafasy", "مشاري راشد العفاسي"),
-        QuranReciter("ar.abdulbasitmurattal", "Abdul Basit (Murattal)", "عبد الباسط عبد الصمد (مرتل)"),
-        QuranReciter("ar.husary", "Mahmoud Khalil Al-Husary", "محمود خليل الحصري"),
-        QuranReciter("ar.minshawi", "Mohamed Siddiq El-Minshawi", "محمد صديق المنشاوي"),
-        QuranReciter("ar.mahermuaiqly", "Maher Al Muaiqly", "ماهر المعيقلي")
+        QuranReciter(
+            editionId = "ar.alafasy",
+            nameEn = "Mishary Rashid Alafasy",
+            nameAr = "مشاري راشد العفاسي",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Kuwait",
+            countryAr = "الكويت",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.alafasy"
+        ),
+        QuranReciter(
+            editionId = "ar.abdulbasitmurattal",
+            nameEn = "Abdul Basit (Murattal)",
+            nameAr = "عبد الباسط عبد الصمد",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps",
+            everyayahDir = "Abdul_Basit_Murattal_192kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.husary",
+            nameEn = "Mahmoud Khalil Al-Husary",
+            nameAr = "محمود خليل الحصري",
+            styleEn = "Murattal • Tajweed",
+            styleAr = "مرتل • تعليمي",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.husary"
+        ),
+        QuranReciter(
+            editionId = "ar.minshawi",
+            nameEn = "Mohamed Siddiq El-Minshawi",
+            nameAr = "محمد صديق المنشاوي",
+            styleEn = "Murattal",
+            styleAr = "مرتل خاشع",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.minshawi"
+        ),
+        QuranReciter(
+            editionId = "ar.mahermuaiqly",
+            nameEn = "Maher Al Muaiqly",
+            nameAr = "ماهر المعيقلي",
+            styleEn = "Haramain • Murattal",
+            styleAr = "إمام الحرم • مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.mahermuaiqly"
+        ),
+        QuranReciter(
+            editionId = "ar.yasseraldossari",
+            nameEn = "Yasser Al-Dosari",
+            nameAr = "ياسر الدوسري",
+            styleEn = "Haramain • Hadr",
+            styleAr = "إمام الحرم • خاشع",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps",
+            everyayahDir = "Yasser_Ad-Dussary_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.abdurrahmaansudais",
+            nameEn = "Abdulrahman Al-Sudais",
+            nameAr = "عبد الرحمن السديس",
+            styleEn = "Haramain",
+            styleAr = "إمام الحرم المكي",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps",
+            everyayahDir = "Abdurrahmaan_As-Sudais_192kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.saoodshuraym",
+            nameEn = "Saud Al-Shuraim",
+            nameAr = "سعود الشريم",
+            styleEn = "Haramain • Crisp",
+            styleAr = "الحرم المكي • متقن",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Saood_ash-Shuraym_128kbps",
+            everyayahDir = "Saood_ash-Shuraym_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.faresabbad",
+            nameEn = "Fares Abbad",
+            nameAr = "فارس عباد",
+            styleEn = "Calm Murattal",
+            styleAr = "تلاوة هادئة",
+            countryEn = "Yemen",
+            countryAr = "اليمن",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Fares_Abbad_64kbps",
+            everyayahDir = "Fares_Abbad_64kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.hazzaalbalushi",
+            nameEn = "Hazaa Al-Balushi",
+            nameAr = "هزاع البلوشي",
+            styleEn = "Melodic Surah",
+            styleAr = "ترتيل عذب",
+            countryEn = "Oman",
+            countryAr = "عُمان",
+            ayahCdnBaseUrl = "",
+            surahMp3Template = "https://server11.mp3quran.net/hazza/{SSS}.mp3"
+        ),
+        QuranReciter(
+            editionId = "ar.ahmedajamy",
+            nameEn = "Ahmed ibn Ali Al-Ajmi",
+            nameAr = "أحمد بن علي العجمي",
+            styleEn = "Murattal",
+            styleAr = "مرتل مؤثر",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.ahmedajamy"
+        ),
+        QuranReciter(
+            editionId = "ar.idrisabkar",
+            nameEn = "Idris Abkar",
+            nameAr = "إدريس أبكر",
+            styleEn = "Reverent Surah",
+            styleAr = "تلاوة خاشعة",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "",
+            surahMp3Template = "https://server6.mp3quran.net/abkar/{SSS}.mp3"
+        ),
+        QuranReciter(
+            editionId = "ar.hudhaify",
+            nameEn = "Ali Al-Hudhaify",
+            nameAr = "علي الحذيفي",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.hudhaify",
+            everyayahDir = "Hudhaify_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.shaatree",
+            nameEn = "Abu Bakr Ash-Shaatree",
+            nameAr = "أبو بكر الشاطري",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.shaatree",
+            everyayahDir = "Abu_Bakr_Ash-Shaatree_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.muhammadayyoub",
+            nameEn = "Muhammad Ayyoub",
+            nameAr = "محمد أيوب",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.muhammadayyoub",
+            everyayahDir = "Muhammad_Ayyoub_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.muhammadjibreel",
+            nameEn = "Muhammad Jibreel",
+            nameAr = "محمد جبريل",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://cdn.islamic.network/quran/audio/128/ar.muhammadjibreel"
+        ),
+        QuranReciter(
+            editionId = "ar.nasseralqatami",
+            nameEn = "Nasser Al-Qatami",
+            nameAr = "ناصر القطامي",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Nasser_Alqatami_128kbps",
+            everyayahDir = "Nasser_Alqatami_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.yasersalamah",
+            nameEn = "Yaser Salamah",
+            nameAr = "ياسر سلامة",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Yaser_Salamah_128kbps",
+            everyayahDir = "Yaser_Salamah_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.muhammadaltablaway",
+            nameEn = "Mohammad Al-Tablaway",
+            nameAr = "محمد الطبلاوي",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Egypt",
+            countryAr = "مصر",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps",
+            everyayahDir = "Mohammad_al_Tablaway_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.abdullaahjuhaynee",
+            nameEn = "Abdullah Al-Juhaynee",
+            nameAr = "عبد الله عواد الجهني",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+            everyayahDir = "Abdullaah_3awwaad_Al-Juhaynee_128kbps"
+        ),
+        QuranReciter(
+            editionId = "ar.muhsinalqasim",
+            nameEn = "Muhsin Al-Qasim",
+            nameAr = "محسن القاسم",
+            styleEn = "Murattal",
+            styleAr = "مرتل",
+            countryEn = "Saudi Arabia",
+            countryAr = "السعودية",
+            ayahCdnBaseUrl = "https://everyayah.com/data/Muhsin_Al_Qasim_192kbps",
+            everyayahDir = "Muhsin_Al_Qasim_192kbps"
+        )
     )
 
     val wuduSteps = listOf(
@@ -552,7 +772,7 @@ object IslamicContentProvider {
             category = AdhkarCategory.TRAVEL,
             titleEn = "Returning from Travel",
             titleAr = "ذكر الرجوع من السفر",
-            arabicText = "آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ",
+            arabicText = "آيِبُونَ تَائِبُونَ عَابِدُونَ سَاجِدُونَ لِرَبِّنَا حَامِدُونَ",
             transliteration = "Āyibūna, tā'ibūna, 'ābidūna, li-Rabbinā ḥāmidūn.",
             meaningEn = "We return, repent, worship, and praise our Lord.",
             referenceEn = "Sahih Al-Bukhari 1797",

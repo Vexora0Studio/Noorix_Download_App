@@ -31,6 +31,7 @@ import com.example.data.repository.QuranGamesProgressState
 import com.example.data.repository.QuranReadingTrackerState
 import com.example.data.repository.SecurityAlertEntry
 import com.example.data.repository.SecurityAlertSeverity
+import com.example.data.repository.SmartRevisionEntry
 import com.example.data.repository.V2PersistenceStore
 import com.example.data.repository.V3PersistenceStore
 import com.example.data.repository.VerifiedQuizQuestion
@@ -844,6 +845,7 @@ class NoorixV2FeatureController(
         val prev = _memoProgress.value
         val fullRangeDone = current.startAyah == 1 && current.endAyah >= current.activeSurah.ayahs.size
         val nextMastered = if (fullRangeDone) prev.masteredSurahs + current.activeSurah.summary.number else prev.masteredSurahs
+        val nowMillis = System.currentTimeMillis()
         val record = MemorizationSessionRecord(
             surahNumber = current.activeSurah.summary.number,
             surahNameAr = current.activeSurah.summary.arabicName,
@@ -851,24 +853,92 @@ class NoorixV2FeatureController(
             startAyah = current.startAyah,
             endAyah = current.endAyah,
             difficultyName = current.difficulty.name,
-            timestampMillis = System.currentTimeMillis()
+            timestampMillis = nowMillis
+        )
+        val nextQueue = upsertSmartRevisionEntry(
+            existing = prev.revisionQueue,
+            surahNumber = current.activeSurah.summary.number,
+            surahNameAr = current.activeSurah.summary.arabicName,
+            surahNameEn = current.activeSurah.summary.englishName,
+            startAyah = current.startAyah,
+            endAyah = current.endAyah,
+            nowMillis = nowMillis
         )
         val updated = prev.copy(
             completedExercisesCount = prev.completedExercisesCount + 1,
             totalWordsPracticed = prev.totalWordsPracticed + current.tokens.size,
             masteredSurahs = nextMastered,
-            recentSessions = (listOf(record) + prev.recentSessions).take(25)
+            recentSessions = (listOf(record) + prev.recentSessions).take(25),
+            revisionQueue = nextQueue
         )
         _memoProgress.value = updated
         store.saveMemorizationProgress(updated)
         evaluateAndSyncBadges()
         _memoUi.value = current.copy(
             statusMessage = if (isArabic) {
-                "تم حفظ تمرين الحفظ في سجل التقدم المحلي بنجاح."
+                "تم حفظ تمرين الحفظ وجدولة المراجعة الذكية بنجاح."
             } else {
-                "Memorization exercise saved locally."
+                "Memorization exercise saved and scheduled in Smart Revision."
             }
         )
+    }
+
+    fun markSmartRevisionReviewed(surahNumber: Int, isArabic: Boolean) {
+        val prev = _memoProgress.value
+        val nowMillis = System.currentTimeMillis()
+        val surahSummary = activeSurahPool.firstOrNull { it.summary.number == surahNumber }?.summary
+            ?: VerifiedQuranBundle.getBundledSurah(surahNumber)?.summary
+        val existingEntry = prev.revisionQueue.firstOrNull { it.surahNumber == surahNumber }
+        val nextQueue = upsertSmartRevisionEntry(
+            existing = prev.revisionQueue,
+            surahNumber = surahNumber,
+            surahNameAr = existingEntry?.surahNameAr ?: surahSummary?.arabicName ?: "سورة $surahNumber",
+            surahNameEn = existingEntry?.surahNameEn ?: surahSummary?.englishName ?: "Surah $surahNumber",
+            startAyah = existingEntry?.startAyah ?: 1,
+            endAyah = existingEntry?.endAyah ?: (surahSummary?.numberOfAyahs ?: 7),
+            nowMillis = nowMillis
+        )
+        val updated = prev.copy(revisionQueue = nextQueue)
+        _memoProgress.value = updated
+        store.saveMemorizationProgress(updated)
+        _memoUi.value = _memoUi.value.copy(
+            statusMessage = if (isArabic) {
+                "تمت مراجعة السورة وتحديث موعد المراجعة القادمة تلقائياً."
+            } else {
+                "Revision recorded! Next spaced review scheduled automatically."
+            }
+        )
+    }
+
+    private fun upsertSmartRevisionEntry(
+        existing: List<SmartRevisionEntry>,
+        surahNumber: Int,
+        surahNameAr: String,
+        surahNameEn: String,
+        startAyah: Int,
+        endAyah: Int,
+        nowMillis: Long
+    ): List<SmartRevisionEntry> {
+        val cur = existing.firstOrNull { it.surahNumber == surahNumber }
+        val nextInterval = when {
+            cur == null -> 1
+            cur.intervalDays < 2 -> 2
+            cur.intervalDays < 4 -> 4
+            cur.intervalDays < 7 -> 7
+            cur.intervalDays < 14 -> 14
+            else -> 30
+        }
+        val entry = SmartRevisionEntry(
+            surahNumber = surahNumber,
+            surahNameAr = surahNameAr,
+            surahNameEn = surahNameEn,
+            startAyah = startAyah,
+            endAyah = endAyah,
+            intervalDays = nextInterval,
+            reviewCount = (cur?.reviewCount ?: 0) + 1,
+            lastReviewedMillis = nowMillis
+        )
+        return (listOf(entry) + existing.filterNot { it.surahNumber == surahNumber }).take(40)
     }
 
     fun startPrivateRecording(isArabic: Boolean) {

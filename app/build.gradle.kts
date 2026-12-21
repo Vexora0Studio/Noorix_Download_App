@@ -16,8 +16,8 @@ android {
         applicationId = "com.aistudio.noorix.vxmzpk"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "6.2"
+        versionCode = 9
+        versionName = "7.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

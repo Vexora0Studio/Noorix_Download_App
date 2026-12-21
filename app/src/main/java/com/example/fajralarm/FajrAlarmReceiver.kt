@@ -112,7 +112,7 @@ class FajrAlarmReceiver : BroadcastReceiver() {
                     locationLabel = prefs.customLocationLabel,
                     methodId = prefs.calculationMethodId,
                     asrSchoolId = prefs.asrSchoolId,
-                    dstOffsetHours = prefs.dstOffsetHours
+                    dstOffsetHours = 0
                 )
                 val todayFajr = todaySchedule.entries.firstOrNull { it.prayer == PrayerName.FAJR }
                 val fajrFormatted = intent.getStringExtra(FajrAlarmPlaybackService.EXTRA_FAJR_TIME)

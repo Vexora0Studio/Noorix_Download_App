@@ -62,6 +62,19 @@ fun AiV4ModelAndTelemetryBar(
                         onClick = { onSelectModel(NoorixAiAssistant.DEFAULT_MODEL) },
                         label = {
                             Text(
+                                text = "Gemini 4 Hydrogen",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag("ai_model_4_hydrogen")
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = selectedModel == NoorixAiAssistant.FALLBACK_FLASH_MODEL,
+                        onClick = { onSelectModel(NoorixAiAssistant.FALLBACK_FLASH_MODEL) },
+                        label = {
+                            Text(
                                 text = "Gemini 3.8 Flash",
                                 style = MaterialTheme.typography.labelSmall
                             )

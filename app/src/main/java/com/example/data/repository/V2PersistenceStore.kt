@@ -189,11 +189,28 @@ data class MemorizationSessionRecord(
     val timestampMillis: Long
 )
 
+data class SmartRevisionEntry(
+    val surahNumber: Int,
+    val surahNameAr: String,
+    val surahNameEn: String,
+    val startAyah: Int = 1,
+    val endAyah: Int = 7,
+    val intervalDays: Int = 1,
+    val reviewCount: Int = 0,
+    val lastReviewedMillis: Long = 0L
+) {
+    val nextDueMillis: Long
+        get() = lastReviewedMillis + intervalDays.toLong() * 24L * 60L * 60L * 1000L
+
+    fun isDue(nowMillis: Long = System.currentTimeMillis()): Boolean = nowMillis >= nextDueMillis
+}
+
 data class MemorizationProgressState(
     val completedExercisesCount: Int = 0,
     val totalWordsPracticed: Int = 0,
     val masteredSurahs: Set<Int> = emptySet(),
-    val recentSessions: List<MemorizationSessionRecord> = emptyList()
+    val recentSessions: List<MemorizationSessionRecord> = emptyList(),
+    val revisionQueue: List<SmartRevisionEntry> = emptyList()
 )
 
 data class QuranGamesProgressState(
@@ -456,11 +473,26 @@ class V2PersistenceStore(private val context: Context) {
                     timestampMillis = o.optLong("timestampMillis")
                 )
             }
+            val revArr = root.optJSONArray("revisionQueue") ?: JSONArray()
+            val revisions = (0 until revArr.length()).mapNotNull { idx ->
+                val o = revArr.optJSONObject(idx) ?: return@mapNotNull null
+                SmartRevisionEntry(
+                    surahNumber = o.optInt("surahNumber"),
+                    surahNameAr = o.optString("surahNameAr"),
+                    surahNameEn = o.optString("surahNameEn"),
+                    startAyah = o.optInt("startAyah", 1),
+                    endAyah = o.optInt("endAyah", 7),
+                    intervalDays = o.optInt("intervalDays", 1).coerceIn(1, 30),
+                    reviewCount = o.optInt("reviewCount", 0),
+                    lastReviewedMillis = o.optLong("lastReviewedMillis", 0L)
+                )
+            }
             MemorizationProgressState(
                 completedExercisesCount = root.optInt("completedExercisesCount", 0),
                 totalWordsPracticed = root.optInt("totalWordsPracticed", 0),
                 masteredSurahs = mastered,
-                recentSessions = sessions
+                recentSessions = sessions,
+                revisionQueue = revisions
             )
         } catch (_: Exception) {
             MemorizationProgressState()
@@ -485,11 +517,28 @@ class V2PersistenceStore(private val context: Context) {
                     )
                 }
             }
+            val revArr = JSONArray().apply {
+                state.revisionQueue.take(40).forEach { r ->
+                    put(
+                        JSONObject().apply {
+                            put("surahNumber", r.surahNumber)
+                            put("surahNameAr", r.surahNameAr)
+                            put("surahNameEn", r.surahNameEn)
+                            put("startAyah", r.startAyah)
+                            put("endAyah", r.endAyah)
+                            put("intervalDays", r.intervalDays)
+                            put("reviewCount", r.reviewCount)
+                            put("lastReviewedMillis", r.lastReviewedMillis)
+                        }
+                    )
+                }
+            }
             val root = JSONObject().apply {
                 put("completedExercisesCount", state.completedExercisesCount)
                 put("totalWordsPracticed", state.totalWordsPracticed)
                 put("masteredSurahs", masteredArr)
                 put("recentSessions", sessionsArr)
+                put("revisionQueue", revArr)
             }
             memorizationFile.writeText(root.toString())
         } catch (_: Exception) {

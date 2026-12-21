@@ -48,11 +48,31 @@ data class CommunityComment(
     val createdAtMillis: Long
 )
 
+enum class CloudSyncStatus {
+    OFFLINE,
+    LOCAL_ONLY,
+    SYNCING,
+    SYNCED,
+    ERROR
+}
+
+data class V7SavedAiConversation(
+    val id: String,
+    val title: String,
+    val messagesJson: String,
+    val isFavorite: Boolean,
+    val modelUsed: String,
+    val updatedAtMillis: Long
+)
+
 data class CloudAiConfig(
-    val defaultModel: String = "gemini-3.8-flash",
+    val defaultModel: String = "gemini-4-hydrogen",
     val maxRequestsPerMinute: Int = 12,
     val communityEnabled: Boolean = true,
     val maintenanceMode: Boolean = false,
+    val ramadanSectionEnabled: Boolean = true,
+    val ramadanBannerMessageAr: String = "",
+    val ramadanBannerMessageEn: String = "",
     val bannerMessageAr: String = "",
     val bannerMessageEn: String = "",
     val updatedBy: String = ""
@@ -271,11 +291,153 @@ class NoorixCloudRepository(private val context: Context) {
         }
     }
 
+    suspend fun syncV7UserState(
+        uid: String,
+        stateId: String,
+        payloadJson: String
+    ): Result<Unit> {
+        val allowed = setOf("quran_progress", "memorization", "favorites", "prayer_settings", "user_settings")
+        if (stateId !in allowed) {
+            return Result.failure(IllegalArgumentException("Unsupported V7 state slice: $stateId"))
+        }
+        val path = "users/$uid/v7_state/$stateId"
+        return try {
+            val safePayload = payloadJson.take(15_800).ifBlank { "{}" }
+            val docRef = db.collection("users").document(uid).collection("v7_state").document(stateId)
+            val snap = docRef.get().await()
+            if (snap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "payloadJson" to safePayload,
+                        "version" to 7,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "payloadJson" to safePayload,
+                        "version" to 7,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(handleFirestoreError(e, OperationType.WRITE, path))
+        }
+    }
+
+    suspend fun fetchAllV7UserStates(uid: String): Result<Map<String, String>> {
+        val path = "users/$uid/v7_state"
+        return try {
+            val snap = db.collection("users").document(uid).collection("v7_state").get().await()
+            val out = mutableMapOf<String, String>()
+            snap.documents.forEach { doc ->
+                val payload = doc.getString("payloadJson")
+                if (!payload.isNullOrBlank()) {
+                    out[doc.id] = payload
+                }
+            }
+            Result.success(out)
+        } catch (e: Exception) {
+            Result.failure(handleFirestoreError(e, OperationType.LIST, path))
+        }
+    }
+
+    suspend fun syncSavedAiConversation(
+        uid: String,
+        conversationId: String,
+        title: String,
+        messagesJson: String,
+        isFavorite: Boolean,
+        modelUsed: String
+    ): Result<Unit> {
+        val safeId = conversationId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(100).ifBlank {
+            "conv_${System.currentTimeMillis()}"
+        }
+        val path = "users/$uid/ai_conversations/$safeId"
+        return try {
+            val docRef = db.collection("users").document(uid).collection("ai_conversations").document(safeId)
+            val snap = docRef.get().await()
+            val cleanTitle = title.trim().ifBlank { "Noorix AI Chat" }.take(135)
+            val cleanJson = messagesJson.take(29_500).ifBlank { "[]" }
+            val cleanModel = modelUsed.trim().ifBlank { "gemini-4-hydrogen" }.take(55)
+            if (snap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "title" to cleanTitle,
+                        "messagesJson" to cleanJson,
+                        "isFavorite" to isFavorite,
+                        "modelUsed" to cleanModel,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "title" to cleanTitle,
+                        "messagesJson" to cleanJson,
+                        "isFavorite" to isFavorite,
+                        "modelUsed" to cleanModel,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(handleFirestoreError(e, OperationType.WRITE, path))
+        }
+    }
+
+    suspend fun fetchSavedAiConversations(uid: String): Result<List<V7SavedAiConversation>> {
+        val path = "users/$uid/ai_conversations"
+        return try {
+            val snap = db.collection("users").document(uid)
+                .collection("ai_conversations")
+                .orderBy("updatedAt", Query.Direction.DESCENDING)
+                .limit(30)
+                .get()
+                .await()
+            val list = snap.documents.map { doc ->
+                val d = doc.data.orEmpty()
+                V7SavedAiConversation(
+                    id = doc.id,
+                    title = (d["title"] as? String).orEmpty().ifBlank { "Saved Chat" },
+                    messagesJson = (d["messagesJson"] as? String).orEmpty(),
+                    isFavorite = d["isFavorite"] as? Boolean ?: false,
+                    modelUsed = (d["modelUsed"] as? String).orEmpty().ifBlank { "gemini-4-hydrogen" },
+                    updatedAtMillis = doc.getTimestamp(
+                        "updatedAt",
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )?.toDate()?.time ?: 0L
+                )
+            }
+            Result.success(list)
+        } catch (e: Exception) {
+            Result.failure(handleFirestoreError(e, OperationType.LIST, path))
+        }
+    }
+
+    suspend fun deleteSavedAiConversation(uid: String, conversationId: String): Result<Unit> {
+        val path = "users/$uid/ai_conversations/$conversationId"
+        return try {
+            db.collection("users").document(uid).collection("ai_conversations").document(conversationId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(handleFirestoreError(e, OperationType.DELETE, path))
+        }
+    }
+
     suspend fun deleteUserCloudData(uid: String): Result<Unit> {
         val path = "users/$uid"
         return try {
             val userRef = db.collection("users").document(uid)
-            listOf("bookmarks", "sadaqah", "life_logs").forEach { sub ->
+            listOf("bookmarks", "sadaqah", "life_logs", "v7_state", "ai_conversations").forEach { sub ->
                 val docs = userRef.collection(sub).get().await()
                 if (!docs.isEmpty) {
                     val batch = db.batch()
@@ -304,10 +466,13 @@ class NoorixCloudRepository(private val context: Context) {
                     onUpdate(
                         CloudAiConfig(
                             defaultModel = (data["defaultModel"] as? String).orEmpty()
-                                .ifBlank { "gemini-3.8-flash" },
+                                .ifBlank { "gemini-4-hydrogen" },
                             maxRequestsPerMinute = (data["maxRequestsPerMinute"] as? Number)?.toInt() ?: 12,
                             communityEnabled = data["communityEnabled"] as? Boolean ?: true,
                             maintenanceMode = data["maintenanceMode"] as? Boolean ?: false,
+                            ramadanSectionEnabled = data["ramadanSectionEnabled"] as? Boolean ?: true,
+                            ramadanBannerMessageAr = (data["ramadanBannerMessageAr"] as? String).orEmpty(),
+                            ramadanBannerMessageEn = (data["ramadanBannerMessageEn"] as? String).orEmpty(),
                             bannerMessageAr = (data["bannerMessageAr"] as? String).orEmpty(),
                             bannerMessageEn = (data["bannerMessageEn"] as? String).orEmpty(),
                             updatedBy = (data["updatedBy"] as? String).orEmpty()
@@ -647,10 +812,9 @@ class NoorixCloudRepository(private val context: Context) {
         adminUid: String
     ): Result<Unit> {
         val docRef = db.collection("app_config").document("ai_settings")
-        val safeModel = if (config.defaultModel == "gemini-3.5-flash-lite") {
-            "gemini-3.5-flash-lite"
-        } else {
-            "gemini-3.8-flash"
+        val safeModel = when (config.defaultModel) {
+            "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen" -> config.defaultModel
+            else -> "gemini-4-hydrogen"
         }
         return try {
             val snap = docRef.get().await()
@@ -659,6 +823,9 @@ class NoorixCloudRepository(private val context: Context) {
                 "maxRequestsPerMinute" to config.maxRequestsPerMinute.coerceIn(1, 60),
                 "communityEnabled" to config.communityEnabled,
                 "maintenanceMode" to config.maintenanceMode,
+                "ramadanSectionEnabled" to config.ramadanSectionEnabled,
+                "ramadanBannerMessageAr" to config.ramadanBannerMessageAr.trim().take(280),
+                "ramadanBannerMessageEn" to config.ramadanBannerMessageEn.trim().take(280),
                 "updatedBy" to adminUid,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -783,7 +950,8 @@ class NoorixCloudRepository(private val context: Context) {
     }
 
     suspend fun adminSetPostStatus(postId: String, status: String): Result<Unit> {
-        val safe = if (status in setOf("approved", "hidden", "pending")) status else "hidden"
+        val normalized = if (status == "published" || status == "pending") "approved" else status
+        val safe = if (normalized in setOf("approved", "hidden", "flagged")) normalized else "hidden"
         return try {
             db.collection("community_posts").document(postId).update(
                 mapOf("status" to safe, "updatedAt" to FieldValue.serverTimestamp())

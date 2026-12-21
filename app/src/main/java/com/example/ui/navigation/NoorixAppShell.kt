@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -44,6 +46,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
@@ -128,6 +132,7 @@ import com.example.ui.viewmodel.PrayerUiState
 import com.example.ui.viewmodel.SurahListUiState
 import com.example.updater.UpdateCheckUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -149,6 +154,8 @@ fun NoorixAppShell(
     val storageSummary by viewModel.storageSummary.collectAsStateWithLifecycle()
     val downloadFeedbackMessage by viewModel.downloadFeedbackMessage.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val signInNoteSeen by viewModel.signInNoteSeen.collectAsStateWithLifecycle()
+    val signInNoteScope = rememberCoroutineScope()
     val prayerUiState by viewModel.prayerUiState.collectAsStateWithLifecycle()
     val nextPrayer by viewModel.nextPrayer.collectAsStateWithLifecycle()
     val compassState by viewModel.compassState.collectAsStateWithLifecycle()
@@ -222,6 +229,8 @@ fun NoorixAppShell(
     val adminState by viewModel.v4.adminState.collectAsStateWithLifecycle()
     val selectedAiModel by viewModel.v4.selectedAiModel.collectAsStateWithLifecycle()
     val aiTelemetry by viewModel.v4.aiTelemetry.collectAsStateWithLifecycle()
+    val cloudSyncStatus by viewModel.v4.cloudSyncStatus.collectAsStateWithLifecycle()
+    val savedAiConversations by viewModel.v4.savedAiConversations.collectAsStateWithLifecycle()
 
     // NOORIX v4.1 Prayer Pro Max & Diagnostics StateFlows
     val prayerProMaxSettings by viewModel.prayerProMaxSettings.collectAsStateWithLifecycle()
@@ -336,7 +345,16 @@ fun NoorixAppShell(
         viewModel.v2.setEncouragingRemindersEnabled(enabled, preferences.language)
     }
 
-    NoorixTheme(darkTheme = preferences.darkTheme, isArabic = isArabic) {
+    NoorixTheme(
+        darkTheme = preferences.darkTheme,
+        themeMode = preferences.themeMode,
+        readingPalette = preferences.readingPalette,
+        isArabic = isArabic,
+        arabicFontChoice = preferences.arabicFontChoice,
+        fontScaleMultiplier = preferences.fontScaleMultiplier,
+        highContrastEnabled = preferences.highContrastEnabled,
+        largeButtonsEnabled = preferences.largeButtonsEnabled
+    ) {
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
@@ -378,7 +396,10 @@ fun NoorixAppShell(
                 val useNavRail = maxWidth >= 600.dp
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    IslamicGeometricBackground(modifier = Modifier.fillMaxSize())
+                    IslamicGeometricBackground(
+                        modifier = Modifier.fillMaxSize(),
+                        enabled = preferences.visualEffectsEnabled
+                    )
 
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -463,6 +484,7 @@ fun NoorixAppShell(
                                         darkTheme = preferences.darkTheme,
                                         isOnline = isOnline,
                                         unreadNotificationsCount = unreadNotificationsCount,
+                                        cloudSyncStatus = cloudSyncStatus,
                                         onToggleLanguage = {
                                             val next = if (isArabic) AppLanguage.ENGLISH else AppLanguage.ARABIC
                                             viewModel.setLanguage(next)
@@ -545,20 +567,22 @@ fun NoorixAppShell(
                                         }
                                     }
 
+                                    val enterMs = if (preferences.reduceMotionEnabled) 0 else 220
+                                    val exitMs = if (preferences.reduceMotionEnabled) 0 else 180
                                     NavHost(
                                         navController = navController,
                                         startDestination = NoorixRoutes.HOME,
                                         enterTransition = {
-                                            slideInHorizontally(tween(220)) { it / 16 } + fadeIn(tween(220))
+                                            slideInHorizontally(tween(enterMs)) { it / 16 } + fadeIn(tween(enterMs))
                                         },
                                         exitTransition = {
-                                            slideOutHorizontally(tween(180)) { -it / 16 } + fadeOut(tween(180))
+                                            slideOutHorizontally(tween(exitMs)) { -it / 16 } + fadeOut(tween(exitMs))
                                         },
                                         popEnterTransition = {
-                                            slideInHorizontally(tween(220)) { -it / 16 } + fadeIn(tween(220))
+                                            slideInHorizontally(tween(enterMs)) { -it / 16 } + fadeIn(tween(enterMs))
                                         },
                                         popExitTransition = {
-                                            slideOutHorizontally(tween(180)) { it / 16 } + fadeOut(tween(180))
+                                            slideOutHorizontally(tween(exitMs)) { it / 16 } + fadeOut(tween(exitMs))
                                         },
                                         modifier = Modifier
                                             .weight(1f)
@@ -583,6 +607,7 @@ fun NoorixAppShell(
                                                 khatmahPercent = khatmahPercent,
                                                 xpLevel = gamesProgress.xpLevel,
                                                 unreadNotificationsCount = unreadNotificationsCount,
+                                                cloudAiConfig = cloudAiConfig,
                                                 onNavigateToPrayers = { navigateToDestination(NoorixRoutes.PRAYERS) },
                                                 onNavigateToQuran = { surahNum ->
                                                     navigateToDestination(NoorixRoutes.QURAN)
@@ -610,6 +635,11 @@ fun NoorixAppShell(
                                                 onNavigateToVoiceSearch = { navigateToDestination(NoorixRoutes.VOICE_QURAN_SEARCH) },
                                                 onNavigateToQuranGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
                                                 onNavigateToFajrAlarm = { navigateToDestination(NoorixRoutes.FAJR_ALARM) },
+                                                onSetEasyMode = { viewModel.setEasyModeEnabled(it) },
+                                                onSetChildMode = { viewModel.setChildModeEnabled(it) },
+                                                onUpdateHomeSectionOrder = { viewModel.setHomeSectionOrder(it) },
+                                                onToggleHomeSectionVisibility = { viewModel.toggleHomeSectionVisibility(it) },
+                                                onResetHomeCustomization = { viewModel.resetHomeCustomization() },
                                                 onRetryPrayers = { viewModel.refreshPrayerTimesFromCurrentPrefs() },
                                                 onSpeakText = { label, text, lang ->
                                                     viewModel.speakWithGeminiTts(label, text, lang)
@@ -733,10 +763,18 @@ fun NoorixAppShell(
                                                 responseMode = aiResponseMode,
                                                 selectedModel = selectedAiModel,
                                                 aiTelemetry = aiTelemetry,
+                                                savedCloudConversations = savedAiConversations,
+                                                isSignedIn = authState.isSignedIn,
                                                 onNewSession = { viewModel.v2.startNewAiSession() },
                                                 onSelectSession = { viewModel.v2.switchAiSession(it) },
                                                 onDeleteSession = { viewModel.v2.deleteAiSession(it) },
                                                 onRenameSession = { id, title -> viewModel.v2.renameAiSession(id, title) },
+                                                onSaveSessionToCloud = { sessionId ->
+                                                    viewModel.saveActiveAiSessionToCloud(sessionId)
+                                                },
+                                                onDeleteCloudConversation = { convId ->
+                                                    viewModel.v4.deleteSavedAiConversation(convId)
+                                                },
                                                 onSelectResponseMode = { viewModel.v2.setAiResponseMode(it) },
                                                 onSelectModel = { viewModel.v4.setSelectedAiModel(it) },
                                                 onSendMessage = { prompt, image ->
@@ -771,6 +809,18 @@ fun NoorixAppShell(
                                                         viewModel.toggleDarkTheme()
                                                     }
                                                 },
+                                                onSetThemeMode = { viewModel.setThemeMode(it) },
+                                                onSelectReadingPalette = { viewModel.setReadingPalette(it) },
+                                                onSelectArabicFont = { viewModel.setArabicFontChoice(it) },
+                                                onSetFontScale = { viewModel.setFontScaleMultiplier(it) },
+                                                onSetHighContrast = { viewModel.setHighContrastEnabled(it) },
+                                                onSetReduceMotion = { viewModel.setReduceMotionEnabled(it) },
+                                                onSetLargeButtons = { viewModel.setLargeButtonsEnabled(it) },
+                                                onSetVisualEffects = { viewModel.setVisualEffectsEnabled(it) },
+                                                onSetEasyMode = { viewModel.setEasyModeEnabled(it) },
+                                                onSetChildMode = { viewModel.setChildModeEnabled(it) },
+                                                cloudSyncStatus = cloudSyncStatus,
+                                                onSyncCloudNow = { viewModel.syncV7AllSlicesNow(isArabic) },
                                                 onSelectMethod = { viewModel.setCalculationMethod(it) },
                                                 onSelectAsrSchool = { viewModel.setAsrSchool(it) },
                                                 onRequestGpsLocation = onRequestLocation,
@@ -978,6 +1028,35 @@ fun NoorixAppShell(
                                                     viewModel.quranCoach.selectCoachSurah(surahNum, 1, null, isOnline, isArabic)
                                                     navigateToDestination(NoorixRoutes.QURAN_COACH)
                                                 },
+                                                onToggleFavoriteReciter = { viewModel.toggleFavoriteReciter(it) },
+                                                onSeekAudioTo = { viewModel.seekAudioTo(it) },
+                                                onSetPlaybackSpeed = { viewModel.setAudioPlaybackSpeed(it) },
+                                                coachLiveState = coachLiveState,
+                                                coachSpeechState = coachSpeechState,
+                                                onSyncCoachSurah = { detail, startAyah, endAyah ->
+                                                    viewModel.quranCoach.syncCoachWithLoadedSurah(detail, startAyah, endAyah)
+                                                },
+                                                onStartLiveRecitation = { viewModel.quranCoach.startLiveTracking(isArabic) },
+                                                onStopAndSaveRecitation = { viewModel.quranCoach.stopLiveTrackingAndSaveSession(isArabic) },
+                                                onToggleCoachSmartHifz = { viewModel.quranCoach.setSmartMemorizationMode(it) },
+                                                onSetCoachHidePercentage = { viewModel.quranCoach.setHidePercentage(it) },
+                                                onRevealNextCoachWord = { viewModel.quranCoach.revealNextWord() },
+                                                onRevealAllCoachWords = { viewModel.quranCoach.revealAllHiddenWords() },
+                                                onToggleCoachTokenHidden = { viewModel.quranCoach.toggleManualHideToken(it) },
+                                                onSubmitManualCoachTranscript = { text ->
+                                                    viewModel.quranCoach.processLiveTranscript(
+                                                        transcript = text,
+                                                        isFinalResult = true,
+                                                        isArabic = isArabic,
+                                                        autoIdentifySurah = false,
+                                                        recordStatsOnFinal = true
+                                                    )
+                                                },
+                                                onOpenQuranExams = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onOpenTajweedCoach = { navigateToDestination(NoorixRoutes.TAJWEED_COACH) },
+                                                onOpenMistakeHistory = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
+                                                onOpenQuranGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
+                                                onIncrementPagesRead = { viewModel.v2.incrementPagesReadToday(1) },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -1026,6 +1105,35 @@ fun NoorixAppShell(
                                                     viewModel.quranCoach.selectCoachSurah(surahNum, 1, null, isOnline, isArabic)
                                                     navigateToDestination(NoorixRoutes.QURAN_COACH)
                                                 },
+                                                onToggleFavoriteReciter = { viewModel.toggleFavoriteReciter(it) },
+                                                onSeekAudioTo = { viewModel.seekAudioTo(it) },
+                                                onSetPlaybackSpeed = { viewModel.setAudioPlaybackSpeed(it) },
+                                                coachLiveState = coachLiveState,
+                                                coachSpeechState = coachSpeechState,
+                                                onSyncCoachSurah = { detail, startAyah, endAyah ->
+                                                    viewModel.quranCoach.syncCoachWithLoadedSurah(detail, startAyah, endAyah)
+                                                },
+                                                onStartLiveRecitation = { viewModel.quranCoach.startLiveTracking(isArabic) },
+                                                onStopAndSaveRecitation = { viewModel.quranCoach.stopLiveTrackingAndSaveSession(isArabic) },
+                                                onToggleCoachSmartHifz = { viewModel.quranCoach.setSmartMemorizationMode(it) },
+                                                onSetCoachHidePercentage = { viewModel.quranCoach.setHidePercentage(it) },
+                                                onRevealNextCoachWord = { viewModel.quranCoach.revealNextWord() },
+                                                onRevealAllCoachWords = { viewModel.quranCoach.revealAllHiddenWords() },
+                                                onToggleCoachTokenHidden = { viewModel.quranCoach.toggleManualHideToken(it) },
+                                                onSubmitManualCoachTranscript = { text ->
+                                                    viewModel.quranCoach.processLiveTranscript(
+                                                        transcript = text,
+                                                        isFinalResult = true,
+                                                        isArabic = isArabic,
+                                                        autoIdentifySurah = false,
+                                                        recordStatsOnFinal = true
+                                                    )
+                                                },
+                                                onOpenQuranExams = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
+                                                onOpenTajweedCoach = { navigateToDestination(NoorixRoutes.TAJWEED_COACH) },
+                                                onOpenMistakeHistory = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
+                                                onOpenQuranGoals = { navigateToDestination(NoorixRoutes.QURAN_GOALS_ANALYTICS) },
+                                                onIncrementPagesRead = { viewModel.v2.incrementPagesReadToday(1) },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -1158,6 +1266,9 @@ fun NoorixAppShell(
                                                 onOpenAiCoachScreen = { navigateToDestination(NoorixRoutes.QURAN_COACH) },
                                                 onOpenExamsScreen = { navigateToDestination(NoorixRoutes.QURAN_EXAMS) },
                                                 onOpenMistakeHistoryScreen = { navigateToDestination(NoorixRoutes.MISTAKE_HISTORY) },
+                                                onMarkRevisionReviewed = { surahNum ->
+                                                    viewModel.v2.markSmartRevisionReviewed(surahNum, isArabic)
+                                                },
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -1354,6 +1465,7 @@ fun NoorixAppShell(
                                             RamadanEventsScreen(
                                                 preferences = preferences,
                                                 schedule = currentSchedule,
+                                                cloudAiConfig = cloudAiConfig,
                                                 onBack = { navController.popBackStack() }
                                             )
                                         }
@@ -1714,6 +1826,47 @@ fun NoorixAppShell(
                         isArabic = isArabic,
                         onDismiss = { splashVisible = false }
                     )
+
+                    if (!splashVisible && !authState.isSignedIn && !signInNoteSeen) {
+                        AlertDialog(
+                            onDismissRequest = { viewModel.markSignInNoteSeen() },
+                            title = {
+                                Text(if (isArabic) "حساب نوريكس" else "Noorix account")
+                            },
+                            text = {
+                                Text(
+                                    if (isArabic) {
+                                        "يمكنك استخدام نوريكس بدون حساب. سجّل الدخول بجوجل فقط إذا أردت حفظ تلاواتك وتقدّمك."
+                                    } else {
+                                        "You can use Noorix without an account. Sign in with Google only if you want your recitations and progress saved."
+                                    }
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        viewModel.markSignInNoteSeen()
+                                        signInNoteScope.launch {
+                                            runCatching {
+                                                viewModel.v4.authController.signInWithGoogle(context, isArabic)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("sign_in_note_google_button")
+                                ) {
+                                    Text(if (isArabic) "تسجيل الدخول بجوجل" else "Sign in with Google")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = { viewModel.markSignInNoteSeen() },
+                                    modifier = Modifier.testTag("sign_in_note_later_button")
+                                ) {
+                                    Text(if (isArabic) "لاحقاً" else "Later")
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

@@ -105,13 +105,35 @@ service cloud.firestore {
     }
 
     function isValidAiConfig(data) {
-      return data.defaultModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
+      return data.defaultModel in ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'] &&
              data.maxRequestsPerMinute is int && data.maxRequestsPerMinute >= 1 && data.maxRequestsPerMinute <= 60 &&
              data.communityEnabled is bool &&
              data.maintenanceMode is bool &&
+             (!('ramadanSectionEnabled' in data) || (data.ramadanSectionEnabled is bool)) &&
+             (!('ramadanBannerMessageAr' in data) || (data.ramadanBannerMessageAr is string && data.ramadanBannerMessageAr.size() <= 300)) &&
+             (!('ramadanBannerMessageEn' in data) || (data.ramadanBannerMessageEn is string && data.ramadanBannerMessageEn.size() <= 300)) &&
              (!('bannerMessageAr' in data) || (data.bannerMessageAr is string && data.bannerMessageAr.size() <= 300)) &&
              (!('bannerMessageEn' in data) || (data.bannerMessageEn is string && data.bannerMessageEn.size() <= 300)) &&
              data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidV7State(data, stateId) {
+      return stateId in ['quran_progress', 'memorization', 'favorites', 'prayer_settings', 'user_settings'] &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 16000 &&
+             data.version is int && data.version >= 1 && data.version <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiConversation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.messagesJson is string && data.messagesJson.size() >= 2 && data.messagesJson.size() <= 30000 &&
+             data.isFavorite is bool &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 60 &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -261,6 +283,46 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'prayersCompletedCount', 'adhkarCompletedCount', 'quranPagesRead', 'fastingObserved', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
       }
+
+      match /v7_state/{stateId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(stateId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(stateId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'payloadJson', 'version', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'payloadJson', 'version', 'createdAt', 'updatedAt']) &&
+                         isValidV7State(incoming(), stateId);
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(stateId) &&
+                         isValidV7State(incoming(), stateId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['payloadJson', 'version', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(stateId);
+      }
+
+      match /ai_conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'messagesJson', 'isFavorite', 'modelUsed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'messagesJson', 'isFavorite', 'modelUsed', 'createdAt', 'updatedAt']) &&
+                         isValidAiConversation(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(conversationId) &&
+                         isValidAiConversation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messagesJson', 'isFavorite', 'modelUsed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+      }
     }
 
     match /admins/{adminUid} {
@@ -287,13 +349,13 @@ service cloud.firestore {
       allow create: if isAdmin() &&
                        configId == 'ai_settings' &&
                        incoming().keys().hasAll(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'updatedBy', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'ramadanSectionEnabled', 'ramadanBannerMessageAr', 'ramadanBannerMessageEn', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'createdAt', 'updatedAt']) &&
                        isValidAiConfig(incoming());
       allow update: if isAdmin() &&
                        configId == 'ai_settings' &&
                        isValidAiConfig(incoming()) &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['defaultModel', 'maxRequestsPerMinute', 'communityEnabled', 'maintenanceMode', 'ramadanSectionEnabled', 'ramadanBannerMessageAr', 'ramadanBannerMessageEn', 'bannerMessageAr', 'bannerMessageEn', 'updatedBy', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(configId);
     }
 
