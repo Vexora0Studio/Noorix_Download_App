@@ -268,7 +268,7 @@ class NoorixRepository(private val context: Context) {
         }
     }
 
-    private fun mapSurahEditions(
+    private suspend fun mapSurahEditions(
         response: SurahEditionsResponseDto,
         reciterId: String
     ): SurahDetail? {
@@ -282,6 +282,7 @@ class NoorixRepository(private val context: Context) {
         val tafsirEd = edList.firstOrNull { it.edition.identifier == "ar.muyassar" }
         val audioEd = edList.firstOrNull { it.edition.identifier == reciterId }
 
+        val verifiedText = UthmaniTextStore.getSurahText(context, arabicEd.number)
         val ayahs = arabicEd.ayahs.mapIndexed { idx, ar ->
             val enText = englishEd?.ayahs?.getOrNull(idx)?.text.orEmpty()
             val tafsirText = tafsirEd?.ayahs?.getOrNull(idx)?.text.orEmpty()
@@ -298,7 +299,7 @@ class NoorixRepository(private val context: Context) {
             AyahItem(
                 numberInSurah = ar.numberInSurah,
                 globalNumber = ar.number,
-                arabicText = ar.text,
+                arabicText = verifiedText[ar.numberInSurah] ?: ar.text,
                 englishTranslation = enText,
                 arabicTafsir = tafsirText,
                 audioUrl = audioUrl,
@@ -325,7 +326,7 @@ class NoorixRepository(private val context: Context) {
         }
     }
 
-    private fun loadSurahDetailCache(file: File, reciterId: String): SurahDetail? {
+    private suspend fun loadSurahDetailCache(file: File, reciterId: String): SurahDetail? {
         if (!file.exists()) return null
         return try {
             val dto = moshi.adapter(SurahEditionsResponseDto::class.java)
