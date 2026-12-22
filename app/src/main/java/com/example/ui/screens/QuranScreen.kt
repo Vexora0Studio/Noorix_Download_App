@@ -1845,13 +1845,14 @@ private fun AudioProPlayerControlsBar(
                     }
                 }
             }
-            val dur = audioState.durationMs.coerceAtLeast(1)
-            val pos = audioState.currentPositionMs.coerceIn(0, dur)
+            val durationMs = audioState.durationMs.coerceAtLeast(0)
+            val positionMs = audioState.currentPositionMs.coerceIn(0, durationMs)
+            val sliderMaxMs = durationMs.coerceAtLeast(1)
             Slider(
-                value = pos.toFloat(),
+                value = positionMs.toFloat(),
                 onValueChange = { onSeekAudioTo(it.toInt()) },
-                valueRange = 0f..dur.toFloat(),
-                enabled = audioState.durationMs > 0
+                valueRange = 0f..sliderMaxMs.toFloat(),
+                enabled = durationMs > 0
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1859,7 +1860,7 @@ private fun AudioProPlayerControlsBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${formatAudioMs(pos)} / ${formatAudioMs(audioState.durationMs)}",
+                    text = "${formatAudioMs(positionMs)} / ${formatAudioMs(durationMs)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

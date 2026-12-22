@@ -241,11 +241,11 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
                     if (generation != playbackGeneration) return@setOnPreparedListener
                     applyPlaybackSpeedSafely(mp, currentSpeed)
                     mp.start()
-                    val dur = try { mp.duration.coerceAtLeast(0) } catch (_: Exception) { 0 }
+                    val (pos, dur) = readPlayerClock(mp)
                     _state.value = _state.value.copy(
                         isPreparing = false,
                         isPlaying = true,
-                        currentPositionMs = 0,
+                        currentPositionMs = pos,
                         durationMs = dur,
                         playbackSpeed = currentSpeed,
                         errorMessage = null
@@ -259,10 +259,12 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
                     if (!_state.value.isRepeatEnabled) {
                         positionJob?.cancel()
                         audioFocusController?.abandonFocus()
+                        val dur = _state.value.durationMs.coerceAtLeast(0)
                         _state.value = _state.value.copy(
                             isPreparing = false,
                             isPlaying = false,
-                            currentPositionMs = _state.value.durationMs
+                            currentPositionMs = dur,
+                            durationMs = dur
                         )
                         onTrackCompleted?.invoke()
                     }
@@ -344,7 +346,12 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
             if (player.isPlaying) {
                 player.pause()
                 positionJob?.cancel()
-                _state.value = _state.value.copy(isPlaying = false)
+                val (pos, dur) = readPlayerClock(player)
+                _state.value = _state.value.copy(
+                    isPlaying = false,
+                    currentPositionMs = pos,
+                    durationMs = dur
+                )
             } else {
                 audioFocusController?.requestTransientFocus()
                 applyPlaybackSpeedSafely(player, currentSpeed)
@@ -360,8 +367,8 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
     fun seekTo(positionMs: Int) {
         val player = mediaPlayer ?: return
         try {
-            val dur = try { player.duration.coerceAtLeast(0) } catch (_: Exception) { _state.value.durationMs }
-            val clamped = positionMs.coerceIn(0, dur.coerceAtLeast(0))
+            val (_, dur) = readPlayerClock(player)
+            val clamped = positionMs.coerceIn(0, dur)
             player.seekTo(clamped)
             _state.value = _state.value.copy(currentPositionMs = clamped, durationMs = dur)
         } catch (e: Exception) {
@@ -420,12 +427,10 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
         positionJob?.cancel()
         positionJob = playerScope.launch {
             while (isActive) {
-                val mp = mediaPlayer
-                if (mp == null) break
+                val mp = mediaPlayer ?: break
                 try {
-                    if (mp.isPlaying) {
-                        val pos = mp.currentPosition.coerceAtLeast(0)
-                        val dur = mp.duration.coerceAtLeast(0)
+                    if (mp === mediaPlayer && mp.isPlaying) {
+                        val (pos, dur) = readPlayerClock(mp)
                         _state.value = _state.value.copy(
                             currentPositionMs = pos,
                             durationMs = dur
@@ -439,6 +444,21 @@ class AdhanAndQuranAudioPlayer(private val appContext: Context? = null) {
                 delay(250L)
             }
         }
+    }
+
+    private fun readPlayerClock(mp: MediaPlayer): Pair<Int, Int> {
+        val rawDur = try {
+            mp.duration.coerceAtLeast(0)
+        } catch (_: Exception) {
+            _state.value.durationMs.coerceAtLeast(0)
+        }
+        val rawPos = try {
+            mp.currentPosition.coerceAtLeast(0)
+        } catch (_: Exception) {
+            _state.value.currentPositionMs.coerceAtLeast(0)
+        }
+        val clampedPos = rawPos.coerceIn(0, rawDur)
+        return clampedPos to rawDur
     }
 
     private fun applyPlaybackSpeedSafely(mp: MediaPlayer, speed: Float) {
