@@ -209,7 +209,7 @@ object IslamicContentProvider {
             countryEn = "Saudi Arabia",
             countryAr = "السعودية",
             ayahCdnBaseUrl = "",
-            surahMp3Template = "https://server6.mp3quran.net/abkar/{SSS}.mp3"
+            surahMp3Template = "https://server6.mp3quran.net/abkr/{SSS}.mp3"
         ),
         QuranReciter(
             editionId = "ar.hudhaify",
