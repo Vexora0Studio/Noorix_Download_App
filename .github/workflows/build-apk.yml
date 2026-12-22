@@ -26,9 +26,14 @@ jobs:
         run: yes | sdkmanager --licenses > /dev/null || true
       - name: Prepare signing key and env
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          # The debug keystore must be identical on every run. Android refuses to install an
+          # update over an app that was signed with a different key, and a freshly generated
+          # key on each run is exactly why earlier builds could not be installed over each
+          # other. The key lives in the repository as base64 at ci/debug.keystore.b64 and is
+          # decoded here. Do not replace this with a keytool -genkeypair call, and do not
+          # delete ci/debug.keystore.b64: either one makes every future build sign with a new
+          # key again and breaks updating the app in place.
+          base64 -d ci/debug.keystore.b64 > debug.keystore
           if [ ! -f .env ]; then cp .env.example .env; fi
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           cat > app/google-services.json <<'GSJ'
