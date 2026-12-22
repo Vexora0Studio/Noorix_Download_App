@@ -99,6 +99,7 @@ import com.example.qurancoach.ReaderCoachOverlayState
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MushafPageReader
 import com.example.ui.components.VexoraFooter
+import com.example.ui.components.toArabicIndicDigits
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CoachCorrectGreen
 import com.example.ui.theme.NightReaderBorder
@@ -441,7 +442,7 @@ fun QuranScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isAr) "دليل القراء (١٢ قارئاً):" else "12 Reciters Directory:",
+                            text = if (isAr) "دليل القراء (${toArabicIndicDigits(allReciters.size)} قارئاً):" else "${allReciters.size} Reciters Directory:",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -459,7 +460,7 @@ fun QuranScreen(
                     OutlinedTextField(
                         value = reciterSearch,
                         onValueChange = { reciterSearch = it },
-                        label = { Text(if (isAr) "ابحث عن قارئ بالاسم أو البلد..." else "Search 12 reciters by name or country...") },
+                        label = { Text(if (isAr) "ابحث عن قارئ بالاسم أو البلد..." else "Search ${allReciters.size} reciters by name or country...") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
