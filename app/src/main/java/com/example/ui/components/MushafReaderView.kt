@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -92,9 +93,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -206,12 +210,14 @@ private fun normalizeArabicLettersOnly(text: String): String = buildString(text.
 private fun stripDuplicateBismillahPrefix(surahNumber: Int, ayahNumber: Int, rawText: String): String {
     if (surahNumber == 1 || surahNumber == 9 || ayahNumber != 1) return rawText
     val words = rawText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.size >= 4) {
-        val target = normalizeArabicLettersOnly("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")
-        val prefix = words.take(4).joinToString("") { normalizeArabicLettersOnly(it) }
-        if (prefix == target) {
-            return words.drop(4).joinToString(" ").trim()
-        }
+    val targetWords = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+        .trim()
+        .split(Regex("\\s+"))
+        .map { normalizeArabicLettersOnly(it) }
+    if (words.size > targetWords.size &&
+        words.take(targetWords.size).map { normalizeArabicLettersOnly(it) } == targetWords
+    ) {
+        return words.drop(targetWords.size).joinToString(" ").trim()
     }
     return rawText
 }
@@ -556,14 +562,135 @@ fun MushafPageReader(
                         .background(borderColor)
                 )
 
-                Column(
+                val pageWordLists = remember(detail.summary.number, visibleAyahs) {
+                    visibleAyahs.map { ayah ->
+                        stripDuplicateBismillahPrefix(
+                            detail.summary.number,
+                            ayah.numberInSurah,
+                            ayah.arabicText
+                        ).split(Regex("\\s+")).filter { it.isNotBlank() }
+                    }
+                }
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val basmalaText = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+                val showBasmalaHeader = safePageIndex == 0 && detail.summary.number != 1 && detail.summary.number != 9
+
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val baseFontSp = preferences.quranFontSizeSp
+                    val minFontSp = minOf(18f, baseFontSp)
+                    val baseBasmalaSp = (baseFontSp + 2f).coerceIn(22f, 36f)
+                    val availWidthPx = constraints.maxWidth
+                    val availHeightPx = constraints.maxHeight
+
+                    val effectiveFontSp = remember(
+                        pageWordLists,
+                        safePageIndex,
+                        showBasmalaHeader,
+                        baseFontSp,
+                        quranFont,
+                        availWidthPx,
+                        availHeightPx,
+                        density.density,
+                        density.fontScale
+                    ) {
+                        if (availHeightPx <= 0 || availWidthPx <= 0 || !constraints.hasBoundedHeight) {
+                            return@remember baseFontSp
+                        }
+                        val flowWidthPx = (availWidthPx - with(density) { 32.dp.roundToPx() }).coerceAtLeast(100)
+                        val wordPadHPx = with(density) { 6.dp.roundToPx() }
+                        val wordPadVPx = with(density) { 4.dp.roundToPx() }
+                        val hGapPx = with(density) { 6.dp.roundToPx() }
+                        val vGapPx = with(density) { 12.dp.roundToPx() }
+                        val rosetteSizePx = with(density) { 32.dp.roundToPx() }
+                        val fixedOverheadPx = with(density) {
+                            val pagePadding = 16.dp
+                            val bannerH = if (safePageIndex == 0) 62.dp else 0.dp
+                            val basmalaGap = if (showBasmalaHeader) 14.dp else 0.dp
+                            val belowFlowSpacer = 14.dp
+                            val navRowH = 56.dp
+                            val bottomSpacer = 16.dp
+                            val safety = 8.dp
+                            (pagePadding + bannerH + basmalaGap + belowFlowSpacer + navRowH + bottomSpacer + safety).roundToPx()
+                        }
+
+                        var candidate = baseFontSp
+                        var best = minFontSp
+                        while (candidate >= minFontSp - 0.01f) {
+                            val c = candidate.coerceAtLeast(minFontSp)
+                            val scale = if (baseFontSp > 0f) c / baseFontSp else 1f
+                            val wordStyle = TextStyle(
+                                fontFamily = quranFont,
+                                fontSize = c.sp,
+                                lineHeight = (c * 1.55f).sp
+                            )
+                            val basmalaHeightPx = if (showBasmalaHeader) {
+                                val bSize = baseBasmalaSp * scale
+                                textMeasurer.measure(
+                                    text = basmalaText,
+                                    style = TextStyle(
+                                        fontFamily = quranFont,
+                                        fontSize = bSize.sp,
+                                        lineHeight = (bSize * 1.55f).sp,
+                                        textAlign = TextAlign.Center
+                                    ),
+                                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = flowWidthPx)
+                                ).size.height
+                            } else {
+                                0
+                            }
+
+                            var lineW = 0
+                            var lineH = 0
+                            var flowH = 0
+                            for (ayahWords in pageWordLists) {
+                                for (word in ayahWords) {
+                                    val size = textMeasurer.measure(text = word, style = wordStyle).size
+                                    val itemW = size.width + wordPadHPx
+                                    val itemH = size.height + wordPadVPx
+                                    if (lineW > 0 && lineW + hGapPx + itemW > flowWidthPx) {
+                                        flowH += lineH + vGapPx
+                                        lineW = itemW
+                                        lineH = itemH
+                                    } else {
+                                        lineW += (if (lineW > 0) hGapPx else 0) + itemW
+                                        if (itemH > lineH) lineH = itemH
+                                    }
+                                }
+                                if (lineW > 0 && lineW + hGapPx + rosetteSizePx > flowWidthPx) {
+                                    flowH += lineH + vGapPx
+                                    lineW = rosetteSizePx
+                                    lineH = rosetteSizePx
+                                } else {
+                                    lineW += (if (lineW > 0) hGapPx else 0) + rosetteSizePx
+                                    if (rosetteSizePx > lineH) lineH = rosetteSizePx
+                                }
+                            }
+                            if (lineH > 0) flowH += lineH
+
+                            if (fixedOverheadPx + basmalaHeightPx + flowH <= availHeightPx) {
+                                best = c
+                                break
+                            }
+                            if (c <= minFontSp) break
+                            candidate -= 0.5f
+                        }
+                        best
+                    }
+                    val pageScaleFactor = if (baseFontSp > 0f) effectiveFontSp / baseFontSp else 1f
+                    val effectiveBasmalaSp = baseBasmalaSp * pageScaleFactor
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                     // Ornate Surah Header Frame on Page 1
                     if (safePageIndex == 0) {
                         MushafSurahBanner(
@@ -577,11 +704,12 @@ fun MushafPageReader(
                                 .fillMaxWidth()
                                 .padding(bottom = 12.dp)
                         )
-                        if (detail.summary.number != 1 && detail.summary.number != 9) {
+                        if (showBasmalaHeader) {
                             Text(
-                                text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                                text = basmalaText,
                                 fontFamily = quranFont,
-                                fontSize = (preferences.quranFontSizeSp + 2f).coerceIn(22f, 36f).sp,
+                                fontSize = effectiveBasmalaSp.sp,
+                                lineHeight = (effectiveBasmalaSp * 1.55f).sp,
                                 color = inkPrimary,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
@@ -685,7 +813,7 @@ fun MushafPageReader(
                                             Text(
                                                 text = "ــــــ",
                                                 fontFamily = quranFont,
-                                                fontSize = preferences.quranFontSizeSp.sp,
+                                                fontSize = effectiveFontSp.sp,
                                                 color = emeraldAccent.copy(alpha = 0.72f),
                                                 textDecoration = TextDecoration.Underline
                                             )
@@ -693,8 +821,8 @@ fun MushafPageReader(
                                             Text(
                                                 text = word,
                                                 fontFamily = quranFont,
-                                                fontSize = preferences.quranFontSizeSp.sp,
-                                                lineHeight = (preferences.quranFontSizeSp * 1.55f).sp,
+                                                fontSize = effectiveFontSp.sp,
+                                                lineHeight = (effectiveFontSp * 1.55f).sp,
                                                 color = wordColor
                                             )
                                         }
@@ -855,6 +983,7 @@ fun MushafPageReader(
 
                     // Extra bottom breathing room for floating bottom bar
                     Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
             }
 
