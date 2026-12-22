@@ -1,12 +1,12 @@
 {
-  "tagName": "v2.0",
-  "releaseName": "Noorix Official Release v2.0",
+  "tagName": "debug-d3e293d",
+  "releaseName": "Noorix debug build d3e293d",
   "versionCode": 2,
   "applicationId": "com.aistudio.noorix.vxmzpk",
-  "publishedAtIso": "2026-11-28T08:38:00Z",
-  "sha256": "23ab3ba8da3a1153bc234ad687a02259b4e54e36ed14ad4dfbcf7f42a07c271d",
-  "fileName": "Noorix_Download_App-v2.0.apk",
-  "sizeBytes": 25776118,
-  "downloadUrl": "./apk/Noorix_Download_App-v2.0.apk",
-  "releaseNotes": "تحديث NOORIX v2.0 المنظّم من Vexora Studio: شريط تنقل سفلي خماسي (الرئيسية، العبادة، التعلم، Noorix AI، الإعدادات)، شاشات مخصصة للوضوء والصلاة والحفظ وإخفاء الكلمات والتسميع الصوتي والألعاب ثنائية الأبعاد، المهام الإسلامية اليومية، وشاشة بداية متحركة مع الحفاظ على جميع ميزات الأوفلاين والأذان والقرآن."
+  "publishedAtIso": "2026-12-21T23:38:43Z",
+  "sha256": "1f14923b4091461a3d2d2ce5cbe02f35f1c77b93038f4de9086ca2273e0fb95e",
+  "fileName": "app-debug.apk",
+  "sizeBytes": 38847269,
+  "downloadUrl": "https://github.com/Vexora0Studio/Noorix_Download_App/releases/download/debug-d3e293d/app-debug.apk",
+  "releaseNotes": "نسخة تجريبية محدثة من NOORIX مبنية من أحدث شيفرة: نص عثماني من api.quran.com v4، وخط أميري للقرآن، وإصلاح تخطيط صفحة المصحف وألوان القراءة المريحة للعين."
 }

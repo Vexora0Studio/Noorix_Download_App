@@ -190,17 +190,27 @@ private fun computeMushafPageJuzHizb(
     return Triple(page, juz, hizb)
 }
 
+private fun normalizeArabicLettersOnly(text: String): String = buildString(text.length) {
+    for (ch in text) {
+        when (ch) {
+            '\u0640' -> Unit
+            in '\u064B'..'\u065F' -> Unit
+            '\u0670' -> Unit
+            in '\u06D6'..'\u06ED' -> Unit
+            '\u0671', '\u0622', '\u0623', '\u0625' -> append('\u0627')
+            else -> append(ch)
+        }
+    }
+}
+
 private fun stripDuplicateBismillahPrefix(surahNumber: Int, ayahNumber: Int, rawText: String): String {
     if (surahNumber == 1 || surahNumber == 9 || ayahNumber != 1) return rawText
-    val trimmed = rawText.trim()
-    val candidates = listOf(
-        "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-        "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-        "بسم الله الرحمن الرحيم"
-    )
-    for (prefix in candidates) {
-        if (trimmed.startsWith(prefix) && trimmed.length > prefix.length + 2) {
-            return trimmed.removePrefix(prefix).trim()
+    val words = rawText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.size >= 4) {
+        val target = normalizeArabicLettersOnly("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")
+        val prefix = words.take(4).joinToString("") { normalizeArabicLettersOnly(it) }
+        if (prefix == target) {
+            return words.drop(4).joinToString(" ").trim()
         }
     }
     return rawText
@@ -1120,6 +1130,31 @@ fun MushafPageReader(
                             inkPrimary = inkPrimary,
                             onClick = { showLearningToolsSheet = true },
                             modifier = Modifier.testTag("mushaf_learning_tools_btn")
+                        )
+                        // 5. Play/Pause -> Listen to Recitation
+                        MushafCircleActionButton(
+                            icon = if (audioState.kind == AudioSourceKind.QURAN && audioState.isPlaying) {
+                                Icons.Default.Pause
+                            } else {
+                                Icons.Default.PlayArrow
+                            },
+                            contentDescription = if (isAr) "استماع للآيات" else "Listen to Recitation",
+                            active = audioState.kind == AudioSourceKind.QURAN && audioState.isPlaying,
+                            pillBg = pillBg,
+                            borderColor = borderColor,
+                            activeColor = emeraldAccent,
+                            inkPrimary = inkPrimary,
+                            onClick = {
+                                val startIdx = detail.ayahs.indexOfFirst {
+                                    it.numberInSurah == (tajweedFocusAyah?.numberInSurah ?: pageStartAyah)
+                                }.coerceAtLeast(0)
+                                if (audioState.kind == AudioSourceKind.QURAN) {
+                                    onTogglePlayPause()
+                                } else {
+                                    onPlayAyah(detail, startIdx)
+                                }
+                            },
+                            modifier = Modifier.testTag("mushaf_listen_recitation_btn")
                         )
                     }
                 }
