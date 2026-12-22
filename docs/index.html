@@ -1942,6 +1942,7 @@
         ghReleases.unshift(hostedApk);
       }
 
+      ghReleases.sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
       lastReleases = ghReleases;
       renderReleases();
     }
